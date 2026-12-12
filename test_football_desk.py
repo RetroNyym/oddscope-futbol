@@ -146,6 +146,36 @@ class FootballDeskTest(unittest.TestCase):
         self.assertEqual(len(self.app.coupon_desk.rows),1)
         self.assertEqual(len(self.app.coupon_desk.legs.get_children()),3)
 
+    def test_individual_winners(self):
+        import coupons
+        import winners
+        kickoff=self.now-9000
+        game=dict(self.row,ts=kickoff,state="4",hs=1,vs=2,half="1-0",home="Cerezo Osaka")
+        research.observe({"osaka":game},self.now,False)
+        leg=dict(event="mac:osaka",home=game["home"],away="Dep",pick="1/2",market=winners.HALF,
+                 probability=10/120,price=24,kickoff=kickoff,model="Test")
+        other=dict(leg,event="mac:waiting",pick="2/1")
+        con=coupons.connection()
+        con.execute("INSERT INTO coupons VALUES(?,?,?,?,?,?)",
+                    ("old/risk/test","2026-01-01","Dönüş","İddaa",kickoff-45,json.dumps([leg,other])))
+        self.app.open("won")
+        panel=self.app.coupon_desk.all_hits
+        self.assertEqual([r["pick"] for r in panel.rows],["1/2"])
+        self.assertEqual(panel.rows[0]["score"],"1-0 / 1-2")
+        self.assertEqual(panel.rows[0]["price"],24)
+        self.assertEqual(coupons.tickets()[0]["status"],"Bekliyor")
+        research.observe({"waiting":game},self.now,False)
+        winners.save_candidates([("osaka",kickoff,winners.HALF,"1/2",24,.08),
+                                 ("osaka",kickoff,winners.SCORE,"1:2",9,.12)],kickoff-30)
+        winners.save_candidates([("waiting",kickoff,winners.SCORE,"1:2",9,.12)],kickoff+1)
+        self.app.coupon_desk.render()
+        self.assertEqual(coupons.tickets()[0]["status"],"Tutmadı")
+        self.assertEqual(len(panel.rows),2)
+        self.assertEqual(len(next(r for r in panel.rows if r["pick"]=="1/2")["sources"]),2)
+        self.app.coupon_desk.show_tickets()
+        self.app.open("coupons")
+        self.assertFalse(self.app.coupon_desk.all_hits.winfo_manager())
+
     def test_score_and_halftime_probabilities(self):
         import score_model
         vec=forecasts.vector({"1":1.8,"X":3.2,"2":4.1})

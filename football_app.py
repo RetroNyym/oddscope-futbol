@@ -284,7 +284,7 @@ class Desk(ttk.Frame):
             self.due[mode] = time.monotonic() + (300 if mode=="board" and snap else 60)
             changed = True
         tracking=self.watch or any(self.favs.values())
-        if (tracking or self.winfo_ismapped() and self.mode=="board") and "scores" not in self.busy and time.monotonic()>=self.due["scores"]:
+        if (tracking or self.winfo_toplevel().current=="won" or self.winfo_ismapped() and self.mode=="board") and "scores" not in self.busy and time.monotonic()>=self.due["scores"]:
             self.refresh("scores")
         if self.winfo_ismapped() and self.mode not in self.busy and time.monotonic()>=self.due[self.mode]:
             self.refresh()

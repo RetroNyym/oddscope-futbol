@@ -15,16 +15,21 @@ def local(ts):
 class CouponDesk(ttk.Frame):
     def __init__(self,parent):
         super().__init__(parent,padding=(16,12))
-        self.title=ttk.Label(self,style="Title.TLabel")
+        from winners import Winners
+        self.body=ttk.Frame(self)
+        self.all_hits=Winners(self,self.show_tickets)
+        self.back=ttk.Button(self.body,text="← Tüm isabetler",command=lambda:self.show(True))
+        self.body.pack(fill="both",expand=True)
+        self.title=ttk.Label(self.body,style="Title.TLabel")
         self.title.pack(anchor="w")
-        filters=ttk.Frame(self,style="Panel.TFrame",padding=10)
+        filters=ttk.Frame(self.body,style="Panel.TFrame",padding=10)
         filters.pack(fill="x",pady=8)
         self.period=self.choice(filters,"Dönem",("Bugün","Tüm günler"))
         self.product=self.choice(filters,"Program",("Tümü","İddaa","Spor Toto"))
         self.scope=self.choice(filters,"Göster",("Tümü","Yüksek risk","Çok yüksek risk","Takibimdekiler"))
         self.notice=ttk.Label(filters,style="PanelMuted.TLabel")
         self.notice.pack(side="right")
-        strip=ttk.Frame(self);strip.pack(fill="x",pady=(0,5))
+        strip=ttk.Frame(self.body);strip.pack(fill="x",pady=(0,5))
         self.stats=[]
         for col,(title,color) in enumerate((("Kupon","StatBlue.TLabel"),("Bekleyen","StatBlue.TLabel"),("Tutan","Stat.TLabel"))):
             card=ttk.Frame(strip,style="Card.TFrame",padding=(12,5))
@@ -33,28 +38,28 @@ class CouponDesk(ttk.Frame):
             ttk.Label(card,text=title,style="CardTitle.TLabel").pack(side="left")
             value=ttk.Label(card,style=color);value.pack(side="right")
             self.stats.append(value)
-        self.empty=ttk.Label(self,style="Muted.TLabel",wraplength=790)
+        self.empty=ttk.Label(self.body,style="Muted.TLabel",wraplength=790)
         self.empty.pack(anchor="w",pady=3)
-        frame,self.listing=add_tree(self,[("date","Oluşturuldu · TSİ",125,"w"),("name","Kupon",180,"w"),
+        frame,self.listing=add_tree(self.body,[("date","Oluşturuldu · TSİ",125,"w"),("name","Kupon",180,"w"),
             ("count","İsabet / maç",95,"center"),("price","Toplam oran¹",100,"e"),("state","Durum",105,"w")],height=6)
         frame.pack(fill="x")
         self.listing.tag_configure("risk",foreground="#f4c575")
         self.listing.bind("<<TreeviewSelect>>",self.detail)
-        toolbar=ttk.Frame(self)
+        toolbar=ttk.Frame(self.body)
         toolbar.pack(fill="x",pady=(8,3))
         self.caption=ttk.Label(toolbar,style="Title.TLabel")
         self.caption.pack(side="left")
         self.follow_button=ttk.Button(toolbar,text="Takibe al",command=self.toggle_follow)
         self.follow_button.pack(side="right")
-        self.risk_note=ttk.Label(self,style="Warn.TLabel",wraplength=800)
+        self.risk_note=ttk.Label(self.body,style="Warn.TLabel",wraplength=800)
         self.risk_note.pack(anchor="w")
-        frame,self.legs=add_tree(self,[("time","Başlama · TSİ",100,"w"),("match","Maç",175,"w"),("market","Tür",85,"w"),("pick","Seçim",50,"center"),
+        frame,self.legs=add_tree(self.body,[("time","Başlama · TSİ",100,"w"),("match","Maç",175,"w"),("market","Tür",85,"w"),("pick","Seçim",50,"center"),
             ("prob","Model %",70,"e"),("price","Oran",55,"e"),("result","Sonuç",60,"center"),("state","Durum",75,"w"),
             ("model","Model / örnek",110,"w"),("implied","1 / oran",75,"e"),("opening","Açılış",60,"e")],height=8)
         frame.pack(fill="both",expand=True)
         self.legs.tag_configure("İsabet",foreground="#77e9c2")
         self.legs.tag_configure("Kaçtı",foreground="#ffa397")
-        ttk.Label(self,text="¹ İddaa seçimlerinin kayıt anındaki oran çarpımı. Spor Toto programında 15 maç değerlendirilir.",style="Muted.TLabel").pack(anchor="w",pady=5)
+        ttk.Label(self.body,text="¹ İddaa seçimlerinin kayıt anındaki oran çarpımı. Spor Toto programında 15 maç değerlendirilir.",style="Muted.TLabel").pack(anchor="w",pady=5)
         self.rows={}
         self.winners=False
 
@@ -65,7 +70,17 @@ class CouponDesk(ttk.Frame):
         cb.bind("<<ComboboxSelected>>",self.render)
         return cb
 
+    def show_tickets(self):
+        self.all_hits.pack_forget()
+        self.body.pack(fill="both",expand=True)
+        self.back.pack(before=self.title,anchor="w",pady=3)
+
     def show(self,winners):
+        self.back.pack_forget()
+        self.all_hits.pack_forget()
+        self.body.pack_forget()
+        panel=self.all_hits if winners else self.body
+        panel.pack(fill="both",expand=True)
         self.winners=winners
         self.period.set("Tüm günler" if winners else "Bugün")
         self.scope.set("Tümü")
@@ -78,7 +93,9 @@ class CouponDesk(ttk.Frame):
         before=self.listing.selection()
         self.rows.clear()
         self.listing.delete(*self.listing.get_children())
-        for r in coupons.tickets():
+        tickets=coupons.tickets()
+        if self.winners:self.all_hits.render(tickets)
+        for r in tickets:
             active_toto=r["product"]=="Spor Toto" and max(v["kickoff"] for v in r["legs"])>=datetime.now(forecasts.TR).timestamp()
             if self.period.get()=="Bugün" and r["day"]!=today and not active_toto:continue
             if self.winners and r["status"]!="Tuttu":continue

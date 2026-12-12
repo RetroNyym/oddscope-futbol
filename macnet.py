@@ -164,6 +164,18 @@ def settle_pending():
         risk_days={day_of(leg["kickoff"]) for ticket in coupons.tickets() if ticket["risky"]
                    for leg in ticket["legs"] if leg["status"]=="Bekliyor" and leg["kickoff"]<time.time()-7200}
         days=sorted(set(days)|risk_days,reverse=True)
+    import winners
+    winners.connection()
+    pending=set(days)
+    for table in ("high_candidates","special_forecasts"):
+        if not con.execute("SELECT 1 FROM sqlite_master WHERE name=?",(table,)).fetchone():continue
+        pending.update(day_of(r[0]) for r in con.execute(f"""
+            SELECT DISTINCT p.kickoff FROM {table} p
+            LEFT JOIN settled_games g ON g.event=p.event
+            LEFT JOIN halftime_archive h ON h.event='mac:'||p.event
+            WHERE p.kickoff<? AND (g.event IS NULL OR (g.state='4' AND h.h IS NULL))""",
+            (time.time()-7200,)))
+    days=sorted(pending,reverse=True)
     if not days:
         return
     with requests.Session() as session:

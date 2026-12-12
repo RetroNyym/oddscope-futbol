@@ -52,11 +52,12 @@ def history(now):
     return {key:list(events.values()) for key,events in result.items()}
 
 
-def candidates(board, now):
+def candidates(board, now, publish=False):
     today=macnet.day_of(now)
     past=history(now)
     rows=[]
-    for game in board["rows"].values():
+    records=[]
+    for event,game in board["rows"].items():
         kickoff=game["ts"]
         observed=game.get("observed") or board.get("source_time") or board.get("received",0)
         if game["state"]!="0" or game.get("retained") or kickoff<=now or macnet.day_of(kickoff)!=today or not 0<=now-observed<=3600:
@@ -88,6 +89,10 @@ def candidates(board, now):
                 reason=f"Aynı seçim ve ±%10 fiyat aralığında {len(near)} geçmiş maç var. Maç sonucu (1-0-2) oranları en yakın"
             if not hits: continue
             rows.append((kickoff,game["home"]+" – "+game["away"],*key,price,hits,n,observed,reason))
+            if publish:records.append((event,kickoff,*key,price,hits/n))
+    if publish:
+        import winners
+        winners.save_candidates(records,time.time())
     return sorted(rows,key=lambda r:(-r[5]/r[6],r[0],r[1],r[3]))
 
 
@@ -130,7 +135,7 @@ class Picks(ttk.Frame):
         self.busy=True
         self.status.configure(text="Günün bülteni ve geçmiş oranlar karşılaştırılıyor…")
         def work():
-            try: self.inbox.put((candidates(board,time.time()),None))
+            try: self.inbox.put((candidates(board,time.time(),publish=True),None))
             except Exception as err: self.inbox.put(([],str(err)))
         threading.Thread(target=work,daemon=True).start()
         def poll():
