@@ -6,6 +6,28 @@ Oddscope, Windows üzerinde çalışan Türkçe bir futbol analiz uygulamasıdı
 
 **Yüksek oranlar** düğmesinde takım, seçim ve alt oran sınırıyla arama yapabilirsiniz. Her satır geçmiş isabet sayısını, örnek büyüklüğünü ve karşılaştırma yöntemini gösterir. **Arşiv ve veriler → Bülten kapsamı ve performans karnesi** ekranında gerçekleşen sonuçları ve iade edilen seçimleri inceleyebilirsiniz.
 
+## Ekran görüntüleri
+
+Oddscope masaüstü uygulamasından 12 Aralık 2026 tarihinde alınan görüntüler. Tam boy görmek için görsele tıklayın.
+
+### Futbol bülteni
+
+Alanyaspor – Samsunspor seçildiğinde maç sonucu oranları sağ panelde görünür.
+
+[![Alanyaspor – Samsunspor seçiliyken günlük futbol bülteni ve maçın oranları](docs/ekranlar/futbol-bulteni.png)](docs/ekranlar/futbol-bulteni.png)
+
+### Yüksek oranlar
+
+İY/MS 2/1 filtresiyle bülten oranını, isabet sayısını ve örnek büyüklüğünü karşılaştırabilirsiniz. Seçili Utrecht – Fortuna Sittard satırının açıklaması listenin altındadır.
+
+[![2/1 filtresinde maçlar ve seçili maçın geçmiş oran açıklaması](docs/ekranlar/yuksek-oranlar.png)](docs/ekranlar/yuksek-oranlar.png)
+
+### Günün kuponları
+
+Çok yüksek risk filtresinde kuponlar üstte, seçilen kuponun maçları, oranları ve sonuç durumları altta görünür.
+
+[![Çok yüksek riskli kuponlar ve seçilen kuponun iki maçı](docs/ekranlar/gunun-kuponlari.png)](docs/ekranlar/gunun-kuponlari.png)
+
 ## Çalıştırma
 
 Windows üzerinde Python 3.10+ ve Tk gerekir.
