@@ -1,0 +1,219 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oddscope Pro</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a121c;color:#edf4f9;font:15px/1.48 'Segoe UI',sans-serif;display:grid;grid-template-columns:206px minmax(0,1fr);min-height:100vh}aside{padding:26px 14px;background:#101e2b;border-right:1px solid #233445}b.brand{display:block;font-size:21px;letter-spacing:-1px;margin:0 8px 28px}em,.accent{color:#c0f653;font-style:normal}button,input,select{font:inherit;color:inherit;background:#172839;border:1px solid #304457;border-radius:8px;padding:8px 13px;max-width:100%}button{cursor:pointer}button:hover,tr[data-id]:hover{background:#254059}nav button{display:block;text-align:left;width:100%;margin:5px 0;background:none;border:0;color:#bccbda;padding:11px}button.on,.primary{background:#c0f653;color:#132111;font-weight:650}.primary:hover{background:#ddff93}main{padding:0 3vw 40px;min-width:0}header,.tools,.metrics{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;padding:18px 0}h1{font-size:26px;letter-spacing:-.7px;margin:0}h2{font-size:19px;margin:21px 0 10px}.hero{background:linear-gradient(90deg,#0a191df5,#10283066),url(stadium.png) center/cover;border-radius:15px;padding:26px;margin-bottom:14px;border:1px solid #344d43}.hero h2{font-size:clamp(22px,3vw,38px);margin:0 0 6px}.metrics{margin:14px 0}.card{flex:1;min-width:146px;background:#122130;padding:15px 19px;border:1px solid #263848;border-radius:12px}.card strong{display:block;font-size:25px;color:#b5edf5}.tools{margin:14px 0}.scroll{overflow:auto;background:#101d2b;border:1px solid #25394b;border-radius:12px;max-height:66vh}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}td,th{padding:11px 14px;border-bottom:1px solid #203141}th{background:#1a3043;position:sticky;top:0;text-transform:uppercase;font-size:11px;letter-spacing:.65px}tr[data-id]{cursor:pointer}small,.sub,th{color:#adbdce}a{color:#bdf769}.up{color:#54dbc1}.down{color:#ff9e84}#notice{color:#ffcf84}dialog{background:#0c1926;color:inherit;width:min(1080px,96vw);border:1px solid #41576a;border-radius:18px;padding:22px}dialog::backdrop{background:#02080dcb}dialog .scroll{max-height:350px}canvas{width:100%;height:180px;background:#132638;border-radius:12px}#close{float:right}#status{margin-top:14px}input[type=search]{flex:1;min-width:165px}article{margin:10px 0}button:focus-visible,tr:focus-visible{outline:2px solid #bdf769}
+@media(max-width:900px){body{display:block}aside{padding:10px}b.brand{margin:0 4px 8px}nav{display:flex;overflow:auto;gap:4px}nav button{width:auto;white-space:nowrap;padding:7px 10px}header{padding:12px 0}h1{font-size:21px}td,th{padding:9px}.hero{padding:15px}.card{padding:10px}}
+body.compact td{padding:5px 9px;font-size:13px}@media print{body{display:block;background:white;color:black;font-size:10px}aside,button,.tools,#status{display:none}.scroll{overflow:visible;max-height:none}table{white-space:normal}th,td{padding:4px;color:black}.card strong,small,.accent{color:black}}
+</style>
+<aside><b class="brand">ODDSCOPE <em>PRO</em></b><nav></nav></aside>
+<main><header><h1></h1><div><button id="reload">Yenile</button> <button id="full">Tam ekran</button></div></header>
+<div id="notice" role="status"></div><section id="view"></section><div id="status" class="sub"></div></main>
+<dialog><button id="close">Kapat</button><div id="content"></div></dialog>
+<script>
+const $=s=>document.querySelector(s), view=$('#view'), dialog=$('dialog'), token=location.hash.slice(1)
+const pages=['Ana panel','Futbol bülteni','Canlı maçlar','Oran radarı','Büro karşılaştırma','Yüksek oranlar','Günün kuponları','Spor Toto','Model karnesi','Geçmiş test','Veri ve ayarlar','Kadro ve olaylar']
+let current=0,board,version=0,previous={},favs=new Set(JSON.parse(localStorage.favs||'[]'))
+const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const fmt=n=>n==null?'—':Number(n).toFixed(2), pct=n=>(100*n).toFixed(1)+'%', date=t=>new Date(t*1000).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'short',timeStyle:'short'})
+const match=r=>r.home+' – '+r.away
+const card=(name,val)=>'<div class="card"><small>'+esc(name)+'</small><strong>'+esc(val)+'</strong></div>'
+const select=(id,items)=>'<select aria-label="'+esc(id)+'" id="'+id+'">'+items.map(i=>'<option>'+esc(i)+'</option>').join('')+'</select>'
+const table=(heads,rows,ids)=>rows.length?'<div class="scroll"><table><thead><tr>'+heads.map(s=>'<th>'+esc(s)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((row,i)=>'<tr '+(ids?'tabindex="0" data-id="'+esc(ids[i])+'"':'')+'>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="sub">Bu görünüm için kayıt bulunamadı.</p>'
+async function api(path){
+ const r=await fetch('/'+path,{headers:{'X-Oddscope':token}})
+ if(!r.ok)throw Error('Veri alınamadı. Kaynak durumunu kontrol edin.')
+ return r.json()
+}
+function error(e){$('#notice').textContent=e.message}
+function list(rows){
+ return table(['TSİ','Lig','Karşılaşma','Durum','Skor','MS 1','X','MS 2'],rows.map(r=>[r.time,r.league,(favs.has(r.id)?'★ ':'')+match(r),r.state,r.score,...r.prices.map(p=>fmt(p[1]))]),rows.map(r=>r.id))
+}
+let watchingOnly=false
+function renderBoard(){
+ const today=board.rows.filter(r=>r.day===board.today),live=board.rows.filter(r=>r.live)
+ const changes=board.rows.filter(r=>r.prices.some(([a,b])=>a&&b&&Math.abs(b/a-1)>=.1))
+ const home=current===0
+ const old=Object.fromEntries([...view.querySelectorAll('input,select')].map(el=>[el.id,el.value]))
+ view.innerHTML=(home?'<div class="hero"><h2>Bugün sahada</h2>Maçları seçerek oran geçmişini ve model karşılaştırmasını açın.</div><div class="metrics">'+card('Bugünün maçları',today.length)+card('Canlı',live.length)+card('Takip edilen',board.rows.filter(r=>favs.has(r.id)).length)+card('MS değişimi ≥ %10',changes.length)+'</div>':'')+
+ '<div class="tools"><input id="ara" type="search" placeholder="Takım, lig ara">'+select('gün',['Bugün','Tüm günler',...new Set(board.rows.map(r=>r.day))])+select('seçim',['MS 1','MS X','MS 2'])+'<input id="alt" type="number" min="1" step=".1" style="width:100px" placeholder="Min oran"><input id="üst" type="number" min="1" step=".1" style="width:100px" placeholder="Maks oran"><button id="fav">★ Takibim</button><button id="density">Kompakt</button></div><div id="result"></div>'
+ for(const el of view.querySelectorAll('input,select'))if(el.id in old)el.value=old[el.id]
+ let only=watchingOnly;$('#fav').classList.toggle('on',only)
+ function filter(){
+  const term=$('#ara').value.toLocaleLowerCase('tr'),day=$('#gün').value
+  let rows=(current===2?live:current===3?changes:board.rows).filter(r=>{
+   const price=r.prices[$('#seçim').selectedIndex][1]
+   return (!only||favs.has(r.id))&&(day==='Tüm günler'||r.day===(day==='Bugün'?board.today:day))&&(match(r)+' '+r.league).toLocaleLowerCase('tr').includes(term)&&(!$('#alt').value||price>=+$('#alt').value)&&(!$('#üst').value||price&&price<=+$('#üst').value)
+  })
+  if(current===3){
+   const movements=[]
+   for(const r of rows)r.prices.forEach(([a,b],i)=>{if(a&&b&&Math.abs(b/a-1)>=.1)movements.push([r,["1","X","2"][i],a,b,b/a-1])})
+   movements.sort((a,b)=>Math.abs(b[4])-Math.abs(a[4]))
+   $('#result').innerHTML=table(['Maç','Seçim','Açılış','Son oran','Değişim'],movements.map(([r,s,a,b,d])=>[match(r),s,fmt(a),fmt(b),pct(d)]),movements.map(m=>m[0].id))
+  }else $('#result').innerHTML='<p class="sub">'+rows.length+' maç · Ayrıntılar için bir satır seçin</p>'+list(rows)
+ }
+ view.querySelectorAll('input,select').forEach(e=>e.oninput=filter)
+ $('#density').onclick=()=>{document.body.classList.toggle('compact');localStorage.compact=document.body.classList.contains('compact')?'1':'0'}
+ $('#fav').onclick=()=>{only=!only;watchingOnly=only;$('#fav').classList.toggle('on',only);filter()}
+ filter()
+}
+async function openGame(id){
+ const r=board.rows.find(g=>g.id===id)
+ if(!r)return
+ const content=$('#content')
+ content.innerHTML='<h2>'+esc(match(r))+'</h2>Veriler hazırlanıyor…'
+ dialog.showModal()
+ const d=await api('game?id='+encodeURIComponent(id)),a=d.analysis
+ const options=Object.keys(d.odds)
+ content.innerHTML='<h2>'+esc(match(r))+'</h2><p>'+esc(r.league+' · '+r.time+' TSİ · '+r.state+' · '+r.score+' · İY '+(r.half||'—'))+'</p><button id="follow"></button>'+
+ '<h2>Oran hareketleri</h2>'+select('market',options)+' <span id="sides"></span><p id="tip"></p><canvas width="980" height="180"></canvas><div id="prices"></div>'+
+ '<h2>Model karşılaştırması</h2>'+(a.models?'<p>Maç sonucu oranları en yakın '+a.n+' geçmiş maç · 1 / X / 2</p>'+table(['Model','1','X','2'],Object.entries(a.models).map(([k,p])=>[k,...p.map(pct)]))+'<h2>Skor ve dönüş sıklıkları</h2>'+table(['Seçim','İsabet','Örnek','Geçmiş sıklık','%95 Wilson aralığı'],a.stats)+'<h2>Sonuçların birlikte görülmesi</h2>'+table(['İlk sonuç','İkinci sonuç','Birlikte','Örnek','Korelasyon'],a.pairs):'<p>Maç öncesi analiz için tam 1-X-2 fiyatı ve en az 30 örnek gerekir.</p>')+
+ '<h2>Gözlenen maç olayları</h2>'+table(['TSİ','Olay','Karşılaşma'],d.events)+'<h2>Takımların son maçları</h2>'+table(['Tarih','Ev','Deplasman','Ev gol','Dep gol'],d.prior)
+ const follow=$('#follow')
+ function label(){follow.textContent=favs.has(id)?'★ Takipten çıkar':'☆ Takibe al'}
+ follow.onclick=()=>{if(favs.has(id))favs.delete(id);else favs.add(id);localStorage.favs=JSON.stringify([...favs]);label()}
+ label()
+ function chart(){
+  const m=$('#market').value,s=$('#side').value,points=d.moves.filter(p=>p[0]===m&&p[1]===s)
+  const canvas=$('canvas'),ctx=canvas.getContext('2d')
+  ctx.clearRect(0,0,980,180)
+  const quote=d.odds[m]?.[s]
+  $('#prices').innerHTML=table(['Seçim','Açılış','Son oran','Değişim'],Object.entries(d.odds[m]||{}).map(([name,[o,p]])=>[name,fmt(o),fmt(p),o?pct(p/o-1):'—']))
+  const tip=$('#tip')
+  tip.textContent=points.length?points.length+' gözlem · Son değişim '+date(points.at(-1)[2])+' · '+fmt(points.at(-1)[3]):'Henüz kayıtlı fiyat hareketi yok.'
+  canvas.hidden=!points.length
+  if(!points.length)return
+  const prices=points.map(p=>p[3]),lo=Math.min(...prices),hi=Math.max(...prices)
+  ctx.strokeStyle='#bcf059';ctx.lineWidth=3;ctx.beginPath()
+  points.forEach((p,i)=>{const x=60+890*(p[2]-points[0][2])/(points.at(-1)[2]-points[0][2]||1),y=145-115*(p[3]-lo)/(hi-lo||1);ctx.lineTo(x,y);ctx.fillStyle='#bcf059';ctx.fillRect(x-3,y-3,6,6)})
+  ctx.stroke();ctx.fillStyle='#bed1de';ctx.font='16px Segoe UI';ctx.fillText(fmt(lo),4,150);if(hi!==lo)ctx.fillText(fmt(hi),4,34)
+  canvas.onpointermove=e=>{const t=points[0][2]+(980*e.offsetX/canvas.clientWidth-60)/890*(points.at(-1)[2]-points[0][2]);const p=points.reduce((a,b)=>Math.abs(a[2]-t)<Math.abs(b[2]-t)?a:b);tip.textContent=date(p[2])+' · '+fmt(p[3])+(p[2]<d.kickoff?' · Maç öncesi':' · Başlama sonrası')}
+ }
+ function market(){ $('#sides').innerHTML=select('side',Object.keys(d.odds[$('#market').value]||{}));$('#side').onchange=chart;chart() }
+ $('#market').onchange=market;market()
+}
+
+function reports(data){
+ const records=data.records
+ const leagues=[...new Set(records.map(r=>r[8]).filter(Boolean))].sort()
+ view.innerHTML='<div class="tools">'+select('period',['Tüm dönem','1 gün','7 gün','30 gün','365 gün'])+select('lig',['Tüm ligler',...leagues])+select('model',['Tüm modeller',...new Set(records.map(r=>r[2]))])+'<button id="csv">Excel CSV</button><button id="print">PDF / Yazdır</button></div><div id="results"></div><h2>Kuponlar · tüm dönem</h2>'+table(['Tür','Seçim','Aralık','Kayıt','Sonuç','Doğru','Bekliyor','İade','Model','İsabet','Getiri'],data.coupons)
+ let values=[]
+ function apply(){
+  const days=parseInt($('#period').value)
+  const rows=records.filter(r=>(!days||(Date.parse(board.today)-Date.parse(r[0]))/86400000<days&&r[0]<=board.today)&&(!$('#lig').selectedIndex||r[8]===$('#lig').value)&&(!$('#model').selectedIndex||r[2]===$('#model').value))
+  const done=rows.filter(r=>['1','X','2'].includes(r[7])),won=done.filter(r=>r[5]===r[7])
+  const heads=['Tarih','Maç','Model','Seçim','Yüzde','Sonuç','Durum']
+  values=[heads,...rows.map(r=>[r[0],r[3]+' – '+r[4],r[2],r[5],pct(r[6]),r[7]||'—',!r[7]?'Açık':r[5]===r[7]?'İsabet':'Kaçtı'])]
+  $('#results').innerHTML='<div class="metrics">'+card('Kayıt',rows.length)+card('Sonuçlanan',done.length)+card('İsabet',done.length?pct(won.length/done.length):'—')+card('Ortalama tahmin',done.length?pct(done.reduce((s,r)=>s+r[6],0)/done.length):'—')+'</div>'+table(heads,values.slice(1))
+ }
+ view.querySelectorAll('select').forEach(s=>s.onchange=apply)
+ $('#print').onclick=()=>window.print()
+ $('#csv').onclick=()=>{
+  const csv=values.map(row=>row.map(v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n')
+  download('oddscope.csv','\ufeff'+csv,'text/csv')
+ }
+ apply()
+}
+function download(file,text,type){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([text],{type}));a.download=file;a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+function picks(rows){
+ view.innerHTML='<div class="tools">'+select('kind',['Tümü','1/2','2/1','1/0','2/0','6+',...new Set(rows.filter(r=>r[3].includes(':')).map(r=>r[3]))])+'<input id="name" type="search" placeholder="Takım ara"><input id="price" type="number" min="3" value="3" aria-label="En düşük oran"></div><p id="reason"></p><div id="picks"></div>'
+ function render(){
+  const group=rows.filter(r=>(!$('#kind').selectedIndex||r[3]===$('#kind').value)&&r[4]>=+$('#price').value&&r[1].toLocaleLowerCase('tr').includes($('#name').value.toLocaleLowerCase('tr')))
+  $('#picks').innerHTML=table(['Saat','Maç','Tür','Seçim','Oran','Sıklık','Örnek'],group.map(r=>[date(r[0]),r[1],r[2],r[3],fmt(r[4]),pct(r[5]/r[6]),r[5]+'/'+r[6]]))
+  function describe(i){const r=group[i];$('#reason').textContent=r?r[1]+' · '+r[3]+' · '+r[8]+' '+r[6]+' maçta '+r[5]+' isabet. Başabaş '+pct(1/r[4]):''}
+  $('#picks').querySelectorAll('tbody tr').forEach((tr,i)=>{tr.style.cursor='pointer';tr.onclick=()=>describe(i)})
+  describe(0)
+ }
+ view.querySelectorAll('select,input').forEach(el=>el.oninput=render);render()
+}
+function espn(){
+ const leagues={'Süper Lig':'tur.1','Premier League':'eng.1','La Liga':'esp.1','Serie A':'ita.1','Bundesliga':'ger.1','Ligue 1':'fra.1'}
+ view.innerHTML='<div class="tools">'+select('league',Object.keys(leagues))+'<button id="again">Güncelle</button></div><p class="sub">ESPN · Bugünün programı · Kadro, şut, kart ve olaylar için maçı seçin.</p><div id="fixtures"></div><div id="analysis"></div>'
+ const output=$('#fixtures'),panel=$('#analysis')
+ let request=0
+ async function update(){
+  const turn=++request,league=leagues[$('#league').value]
+  panel.textContent='';output.textContent='Fikstür alınıyor…'
+  const rows=await api('espn?league='+league)
+  if(turn!==request)return
+  output.innerHTML=table(['Ev','Deplasman','Durum','Ev gol','Dep gol'],rows.map(r=>r.slice(1)))
+  output.querySelectorAll('tbody tr').forEach((tr,i)=>{
+   tr.style.cursor='pointer';tr.tabIndex=0
+   tr.onkeydown=e=>{if(e.key==='Enter')tr.click()}
+   tr.onclick=async()=>{
+    const ticket=++request
+    panel.textContent='Maç detayları alınıyor…'
+    try{
+     const d=await api('espn?league='+league+'&event='+encodeURIComponent(rows[i][0]))
+     if(ticket!==request)return
+     panel.innerHTML='<h2>'+esc(rows[i][1]+' – '+rows[i][2])+'</h2><p>'+esc(d.venue)+'</p>'+table(d.head,d.stats)+'<h2>Önemli olaylar</h2>'+table(['Dakika','Takım','Olay'],d.events)+'<h2>Kadrolar</h2>'+table(['Takım','Kadro','No','Oyuncu'],d.squads)
+    }catch(e){panel.textContent=e.message}
+   }
+  })
+ }
+ $('#league').onchange=$('#again').onclick=()=>update().catch(e=>output.textContent=e.message)
+ $('#again').click()
+}
+async function go(index){
+ current=index;const ticket=++version
+ $('h1').textContent=pages[index]
+ document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',i===index))
+ view.innerHTML='<p>Veriler hazırlanıyor…</p>'
+ if(index<4){renderBoard();return}
+ if(index===11){espn();return}
+ if(index===9){
+  view.innerHTML='<p>Seçilen günün sonuna kadar en son 100 arşiv maçı. Her maç için en az bir gün önceki örneklerden yeniden hesaplanır. Çok sınıflı Brier puanında düşük değer daha iyidir. Arşiv fiyatları son kayıtlı oranlardır.</p><div class="tools"><input id="day" type="date" value="'+board.today+'" max="'+board.today+'"><button id="run" class="primary">Testi çalıştır</button></div><div id="test"></div>'
+  $('#run').onclick=async()=>{const panel=$('#test');panel.textContent='Modeller karşılaştırılıyor…';try{panel.innerHTML=table(['Model','Örnek','İsabet','Oran','Brier'],await api('test?day='+$('#day').value))}catch(e){panel.textContent=e.message}}
+  return
+ }
+ const data=await api(({4:'books',5:'high',6:'tickets',7:'tickets',8:'reports',10:'reports'})[index])
+ if(version!==ticket)return
+ if(index===4){
+  const rows=data.rows
+  view.innerHTML='<p>BSD · Tek maçlık canlı yayın · Son alım '+esc(data.observed)+'</p>'+table(['Maç','Skor','Büro','Pazar','Çizgi','Seçim','Açılış','Oran'],rows.map(r=>[r.match,r.score,r.book,r.market,r.line,r.side,fmt(r.opening),fmt(r.price)]))
+ }
+ if(index===5)picks(data)
+ if(index===6||index===7){
+  const tickets=data.filter(t=>t.product===(index===7?'Spor Toto':'İddaa'))
+  view.innerHTML=tickets.map((t,i)=>'<article><details '+(i===0?'open':'')+'><summary>'+esc(t.day+' · '+t.title+' · '+t.status+' · '+t.hit+'/'+t.legs.length)+'</summary>'+table(['Maç','Pazar','Seçim','Model','Oran','Sonuç','Durum'],t.legs.map(r=>[match(r),r.market||'MS',r.pick,pct(r.probability),fmt(r.price),r.actual,r.status]))+'</details></article>').join('')||'Henüz kaydedilmiş program yok.'
+ }
+ if(index===8)reports(data)
+ if(index===10){
+  view.innerHTML='<h2>Kaynak durumu</h2>'+table(['Akış','Durum'],[['MacSonuclari1 · Bülten',board.status.board||board.board],['Canlı skor',board.status.scores||board.scores],['BSD',board.status.books||'Önbellek'],['Model ve arşiv',board.status.reports||'Önbellek']])+
+   '<h2>Son 7 ölçüm günü</h2>'+table(['Tarih','Lig','Maç','4+','5+','6+','1/2','2/1','1/0','2/0'],data.coverage)+
+   '<div class="tools"><button id="backup">Veritabanını yedekle</button><button id="mobile">Mobil bülten indir</button><a href="https://github.com/RetroNyym/oddscope-futbol" target="_blank" rel="noopener noreferrer">GitHub</a></div><p id="message"></p>'
+  $('#backup').onclick=async()=>{try{$('#message').textContent=(await api('backup')).file}catch(e){error(e)}}
+  $('#mobile').onclick=()=>download('oddscope-'+board.today+'.html','<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oddscope</title><style>'+document.querySelector('style').textContent+'body{display:block;padding:12px}.scroll{max-height:none}</style><h1>Oddscope · '+board.today+'</h1><p>Çevrimdışı kopya · Bülten '+esc(board.board)+' TSİ</p>'+list(board.rows.filter(r=>r.day===board.today)),'text/html')
+ }
+}
+document.body.classList.toggle('compact',localStorage.compact==='1')
+$('nav').innerHTML=pages.map((name,i)=>'<button data-page="'+i+'">'+name+'</button>').join('')
+$('nav').onclick=e=>{if(e.target.dataset.page)go(+e.target.dataset.page).catch(error)}
+view.onclick=e=>{const tr=e.target.closest('tr[data-id]');if(tr)openGame(tr.dataset.id).catch(error)}
+view.onkeydown=e=>{if(e.key==='Enter'&&e.target.dataset.id)openGame(e.target.dataset.id).catch(error)}
+$('#close').onclick=()=>dialog.close()
+$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+async function load(force=false){
+ if(force)await api('refresh')
+ const first=!board
+ board=await api('board')
+ const alerts=[]
+ for(const r of board.rows){
+  if(favs.has(r.id)&&previous[r.id]&&previous[r.id]!==r.score+r.state)alerts.push(match(r)+' · '+r.state+' '+r.score)
+  previous[r.id]=r.score+r.state
+ }
+ if(alerts.length)$('#notice').textContent=alerts.join(' · ')
+ $('#status').textContent='TSİ · Bülten '+board.board+' · Skor '+board.scores+' · '+(board.status.board||'Son kayıt')
+ if(first||force)await go(current)
+ else if(current<4&&!dialog.open&&!view.contains(document.activeElement)){
+  const scroll=$('#result .scroll'),top=scroll?.scrollTop
+  renderBoard()
+  if(top&&$('#result .scroll'))$('#result .scroll').scrollTop=top
+ }
+}
+$('#reload').onclick=async()=>{try{await load(true);setTimeout(()=>load().then(()=>go(current)).catch(error),8000)}catch(e){error(e)}}
+load().catch(error)
+setInterval(()=>load().catch(error),30000)
+</script></html>

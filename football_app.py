@@ -444,6 +444,8 @@ class App(tk.Tk):
         self.brand.create_line(17,23,29,7,fill=stadium_ui.LIME,width=3)
         self.brand.create_text(36,23,text="ODDSCOPE",anchor="w",fill="#f2f7ed",font=("Bahnschrift",17,"bold"))
         self.brand.pack(anchor="w",pady=(6,20))
+        import pro
+        self.pro_button=ttk.Button(self.rail,text='Oddscope Pro',style='Cyan.TButton',command=pro.launch)
         self.nav={}
         self.links=(("board","Futbol bülteni"),("scores","Canlı skor"),("coupons","Günün kuponları"),
                     ("high","Yüksek oranlar"),("won","Tutanlar"),("toto","Spor Toto"),("report","AI raporları"))
@@ -508,11 +510,13 @@ class App(tk.Tk):
             widget.pack_forget()
         if compact:
             self.brand.pack(side="left",padx=(0,14))
+            self.pro_button.pack(side='left',padx=4)
             self.pages_button.pack(side="left")
             self.radar_button.pack(side="left",padx=4)
             self.tools_button.pack(side="right")
         else:
             self.brand.pack(anchor="w",pady=(6,20))
+            self.pro_button.pack(fill='x',pady=4)
             for btn in self.nav.values():btn.pack(fill="x",pady=2)
             self.radar_button.pack(fill="x",pady=5)
             self.tools_button.pack(side="bottom",fill="x")

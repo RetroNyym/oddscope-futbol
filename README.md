@@ -28,6 +28,16 @@ Alanyaspor – Samsunspor seçildiğinde maç sonucu oranları sağ panelde gör
 
 [![Çok yüksek riskli kuponlar ve seçilen kuponun iki maçı](docs/ekranlar/gunun-kuponlari.png)](docs/ekranlar/gunun-kuponlari.png)
 
+## Oddscope Pro
+
+Windows masaüstünde **Oddscope Pro** düğmesine basın. Alternatif olarak proje klasöründe `py -3 pro.py` çalıştırın. Panel bu bilgisayardaki tarayıcıda açılır. Bağlantı yalnızca yerel kullanım içindir. Ana bülten, takip listeniz ve oran değişimleri için sekmeyi açık tutun. Sık kullanılan maçlar o tarayıcı oturumunun yerel adresinde saklanır.
+
+- Maç satırından fiyat grafiğine, arşivdeki maçlara, k-NN, Poisson ve Dixon-Coles karşılaştırmasına ulaşabilirsiniz. Poisson modeli benzer oranlı örneklerin ortalama gollerini kullanır. Dixon-Coles düşük skorlara düzeltme uygular. Wilson aralığı örnek sıklığının belirsizliğini gösterir.
+- Geçmiş test seçili tarihteki son 100 uygun arşiv kaydını, her biri için önceki maçlarla değerlendirir. Arşivler arasında isim farklılıkları ve mükerrer maçlar olabilir. Fiyatların kaydedildiği anlar değişebilir.
+- Kadro ve olaylar sekmesinde ESPN kapsamına göre maç istatistikleri ve kadrolar bulunur. Büro karşılaştırması BSD'nin tek maçlık açık akışını kullanır.
+- Model karnesinde tarih, lig ve model filtreleri ile Excel uyumlu CSV ve tarayıcıdan PDF yazdırma bulunur. Veri ve ayarlar bölümünden çevrimdışı mobil bülten ve veritabanı yedeği oluşturabilirsiniz.
+- Geri yüklemek için uygulama kapalıyken `py -3 pro.py --restore "data/yedekler/YEDEK.db"` komutunda kendi yedek dosyanızı belirtin. Mevcut veritabanı önce otomatik yedeklenir.
+
 ## Çalıştırma
 
 Windows üzerinde Python 3.10+ ve Tk gerekir.
