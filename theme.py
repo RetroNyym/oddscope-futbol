@@ -3,25 +3,25 @@
 from tkinter import ttk, font as tkfont
 
 C = {
-    "bg":        "#0C1421",   # sayfa arkaplanı (ODDSCOPE lacivert)
-    "panel":     "#142232",   # kartlar / paneller
-    "panel2":    "#203448",   # başlık çubukları, tablo başlıkları
-    "border":    "#334B61",
+    "bg":        "#090f1b",   # sayfa arkaplanı (ODDSCOPE lacivert)
+    "panel":     "#121e2e",   # kartlar / paneller
+    "panel2":    "#1d2c41",   # başlık çubukları, tablo başlıkları
+    "border":    "#2b3c52",
     "text":      "#EEF3FA",
     "muted":     "#A3B1C4",
     "accent":    "#2ea043",   # yeşil
     "accent_hi": "#3fb950",
     "blue":      "#58a6ff",
-    "blue_sel":  "#23516a",
+    "blue_sel":  "#235268",
     "red":       "#f85149",
     "yellow":    "#d29922",
     "white":     "#ffffff",
     # ODDSCOPE marka renkleri (logo)
-    "cyan":      "#c2f536",
+    "cyan":      "#62e7ba",
     "cyan_dim":  "#17a8a8",
-    "cyan_dark": "#24432d",
+    "cyan_dark": "#103b39",
     "navy":      "#111722",
-    "sidebar":   "#0b201a",
+    "sidebar":   "#0e1726",
 }
 
 # satır etiketleri (sonuç bazlı renklendirme — koyu tema)
@@ -259,6 +259,14 @@ def apply(root, hide_tabs=True):
                     font=(FONT,10,"bold"),padding=(12,10),anchor="w")
     style.map("ActiveNav.TButton",background=[("active","#defd91")],foreground=[("active",C["navy"])])
     style.configure("Nav.TButton",padding=(12,10),font=(FONT,10))
+    style.configure("Title.TLabel",font=(FONT,18,"bold"))
+    style.configure("Treeview",rowheight=36,font=(FONT,10))
+    style.configure("Treeview.Heading",padding=(3,8),foreground="#c1d2e4")
+    style.configure("TNotebook.Tab",padding=(8,7))
+    style.configure("Nav.TButton",padding=(11,8))
+    style.configure("ActiveNav.TButton",padding=(11,8))
+    style.configure("TButton",padding=(8,6))
+    style.configure("SideStat.TLabel",font=(FONT,8,"bold"),foreground="#8197b2")
     return style
 
 

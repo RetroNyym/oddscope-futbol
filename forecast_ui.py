@@ -48,7 +48,14 @@ class ReportsTab(ttk.Frame):
         self.detail.pack(side="bottom", anchor="w", pady=8)
         body.pack(fill="both", expand=True)
         self.table.bind("<<TreeviewSelect>>", self.describe)
-        ttk.Button(self,text="Modelin kullandığı geçmiş maçlar",command=self.examples).pack(anchor="w")
+        actions=ttk.Frame(self)
+        actions.pack(fill="x",pady=4)
+        ttk.Button(actions,text="Model örnekleri",command=self.examples).pack(side="left")
+        self.league=ttk.Combobox(actions,state="readonly",width=21)
+        self.league.pack(side="left",padx=8)
+        self.league.bind("<<ComboboxSelected>>",self.render)
+        ttk.Button(actions,text="PDF kaydet",command=self.export_pdf).pack(side="right")
+        ttk.Button(actions,text="CSV kaydet",command=self.export_csv).pack(side="right",padx=6)
         self.render()
         self.after(1800, self.update_report)
 
@@ -75,6 +82,10 @@ class ReportsTab(ttk.Frame):
         else:
             rows = [r for r in forecasts.report(self.day.get())
                 if self.product.get() in ("Tümü", r["product"])]
+        leagues=dict(forecasts.connection().execute("SELECT event,league FROM archive_games WHERE event LIKE 'mac:%'"))
+        self.league.configure(values=["Tüm ligler",*sorted({leagues[r["event"]] for r in rows if leagues.get(r["event"])})])
+        if self.league.get() not in self.league.cget("values"):self.league.current(0)
+        if self.league.current()>0:rows=[r for r in rows if leagues.get(r["event"])==self.league.get()]
         models=["Tüm modeller",*sorted({r["model"] for r in rows})]
         self.model.configure(values=models)
         if self.model.get() not in models:self.model.current(0)
@@ -98,6 +109,40 @@ class ReportsTab(ttk.Frame):
                 result or "–", "Bekliyor" if not result else "İsabet" if result == row["pick"] else "Kaçtı",
                 row["model"]))
             self.rows[ident] = row
+
+    def export_csv(self):
+        from tkinter import filedialog
+        from widgets import export_rows
+        path=filedialog.asksaveasfilename(parent=self,defaultextension=".csv",filetypes=[("CSV","*.csv")])
+        if path:export_rows(self.table,path)
+
+    def export_pdf(self):
+        from tkinter import filedialog,messagebox
+        from PIL import Image,ImageDraw,ImageFont
+        from pathlib import Path
+        import os
+        if not self.rows:return
+        path=filedialog.asksaveasfilename(parent=self,defaultextension=".pdf",filetypes=[("PDF","*.pdf")])
+        if not path:return
+        try:
+            font=ImageFont.truetype(str(Path(os.environ.get("WINDIR","C:/Windows"))/"Fonts"/"segoeui.ttf"),20)
+            pages=[]
+            for i,key in enumerate(self.rows):
+                if i%40==0:
+                    page=Image.new("RGB",(1240,1754),"white")
+                    pages.append(page)
+                    draw=ImageDraw.Draw(page)
+                    draw.text((45,35),"Oddscope Pro   /   "+self.day.get()+"   /   "+self.league.get(),fill="#0a382b",font=font)
+                    draw.text((45,79),"Tarih                Maç                                                              Seçim        Model %      Sonuç         Durum",fill="#354866",font=font)
+                row=self.table.item(key,"values")
+                for x,col in zip((45,210,730,850,980,1100),(0,2,3,4,5,6)):
+                    text=str(row[col])
+                    if col==2 and font.getlength(text)>500:
+                        while font.getlength(text)>475:text=text[:-1]
+                        text+="…"
+                    draw.text((x,130+39*(i%40)),text,fill="#101e2b",font=font)
+            pages[0].save(path,save_all=True,append_images=pages[1:],resolution=150)
+        except OSError as err:messagebox.showerror("PDF kaydedilemedi",str(err),parent=self)
 
     def describe(self, *_):
         selection = self.table.selection()

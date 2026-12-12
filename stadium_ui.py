@@ -8,7 +8,7 @@ import forecasts
 import research
 from widgets import fmt
 
-LIME = "#c2f536"
+LIME = "#62e7ba"
 INK = "#0d1927"
 LINES = ("#6cdeef","#f6c566","#92a6ff")
 
@@ -40,15 +40,15 @@ class Stadium(tk.Canvas):
         score=f"{row['hs']} – {row['vs']}" if row["state"]!="0" and None not in (row["hs"],row["vs"]) else datetime.fromtimestamp(row["ts"],forecasts.TR).strftime("%H:%M")
         mid=w/2
         y=h*.56
-        self.create_rectangle(mid-50,y-19,mid+50,y+19,fill="#10251c",outline=LIME,width=2)
-        self.create_text(mid,y,text=score,fill="white",font=("Bahnschrift",20,"bold"))
+        self.create_rectangle(mid-42,y-19,mid+42,y+19,fill="#10251c",outline=LIME,width=2)
+        self.create_text(mid,y,text=score,fill="white",font=("Bahnschrift",16,"bold"))
         if h>80:
             state={"0":"Başlama · TSİ","1":"İlk yarı","2":"Devre arası","3":"İkinci yarı","4":"Maç sonu"}.get(row["state"],"")
             self.create_text(mid,y+32,text=state,fill="#e2f4e8",font=("Segoe UI",9))
-        for x,team,anchor in ((mid-68,row["home"],"e"),(mid+68,row["away"],"w")):
-            size=26 if h>80 else 15
+        for x,team,anchor in ((mid-51,row["home"],"e"),(mid+51,row["away"],"w")):
+            size=16 if h>80 else 12
             face=font.Font(family="Bahnschrift",size=size,weight="bold")
-            while face.measure(team)>mid-88 and size>9:
+            while face.measure(team)>mid-59 and size>9:
                 size-=1;face.configure(size=size)
             self.create_text(x,y,text=team,anchor=anchor,fill="#ffffff",font=(face.actual("family"),size,"bold"))
 
@@ -62,9 +62,11 @@ class Terminal(ttk.Frame):
         self.points=[]
         for keys,target in ((("MS 1","MS X","MS 2"),self.quotes),(("Skor tahmini","İlk yarı / Maç sonucu"),self.picks)):
             if target is self.picks:
-                self.chart=tk.Canvas(self,height=106,background=INK,highlightthickness=0)
+                self.chart=tk.Canvas(self,height=42,background=INK,highlightthickness=0)
                 self.chart.pack(fill="both",expand=True,pady=(5,4))
                 self.chart.bind("<Configure>",self.draw)
+                self.chart.bind("<Motion>",self.inspect)
+                self.chart.bind("<Leave>",lambda _:self.chart.delete("cursor"))
             strip=ttk.Frame(self,style="Panel.TFrame");strip.pack(fill="x")
             for i,key in enumerate(keys):
                 box=tk.Frame(strip,bg="#1a3041",padx=8,pady=4)
@@ -91,6 +93,18 @@ class Terminal(ttk.Frame):
             label.configure(text=f"{values[0][0]}  ·  %{values[0][1]*100:.0f}" if values else "–")
         self.points=list(research.connection().execute("SELECT side,ts,price FROM price_moves WHERE event=? AND market='Maç Sonucu' ORDER BY ts",(event,))) if event else []
         self.draw()
+
+    def inspect(self,event):
+        c=self.chart
+        c.delete("cursor")
+        if not self.points or c.winfo_width()<100:return
+        start,end=self.points[0][1],self.points[-1][1]
+        ratio=max(0,min(1,(event.x-36)/(c.winfo_width()-51)))
+        side,stamp,price=min(self.points,key=lambda r:abs(r[1]-start-ratio*(end-start)))
+        x=36+(c.winfo_width()-51)*(stamp-start)/max(1,end-start)
+        c.create_line(x,22,x,c.winfo_height()-15,fill="#e9fff9",dash=(3,4),tags="cursor")
+        label=datetime.fromtimestamp(stamp,forecasts.TR).strftime("%d.%m %H:%M")
+        c.create_text(c.winfo_width()-10,11,text=f"{label}    MS {side}    {price:.2f}",anchor="e",fill=LIME,tags="cursor")
 
     def draw(self,*_):
         c=self.chart

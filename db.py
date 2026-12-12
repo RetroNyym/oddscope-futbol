@@ -5,7 +5,8 @@ import sqlite3
 import threading
 from datetime import datetime
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+import sys
+BASE_DIR = os.path.dirname(sys.executable if getattr(sys,"frozen",False) else os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_PATH = os.environ.get("ORAN_DB", os.path.join(DATA_DIR, "oranlar.db"))
 

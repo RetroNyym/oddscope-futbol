@@ -12,9 +12,9 @@ Oddscope masaüstü uygulamasından 12 Aralık 2026 tarihinde alınan görüntü
 
 ### Futbol bülteni
 
-Alanyaspor – Samsunspor seçildiğinde maç sonucu oranları sağ panelde görünür.
+Günlük maç kartları, filtreler ve seçilen maçın oranları aynı masaüstü penceresindedir.
 
-[![Alanyaspor – Samsunspor seçiliyken günlük futbol bülteni ve maçın oranları](docs/ekranlar/futbol-bulteni.png)](docs/ekranlar/futbol-bulteni.png)
+[![Oddscope Pro masaüstü bülteni ve oran grafiği](docs/ekranlar/futbol-bulteni.png)](docs/ekranlar/futbol-bulteni.png)
 
 ### Yüksek oranlar
 
@@ -30,12 +30,12 @@ Alanyaspor – Samsunspor seçildiğinde maç sonucu oranları sağ panelde gör
 
 ## Oddscope Pro
 
-Windows masaüstünde **Oddscope Pro** düğmesine basın. Alternatif olarak proje klasöründe `py -3 pro.py` çalıştırın. Panel bu bilgisayardaki tarayıcıda açılır. Bağlantı yalnızca yerel kullanım içindir. Ana bülten, takip listeniz ve oran değişimleri için sekmeyi açık tutun. Sık kullanılan maçlar o tarayıcı oturumunun yerel adresinde saklanır.
+Oddscope Pro doğrudan masaüstünde açılır. Bülten kartlarını kullanarak bugünkü maçları, canlı skorları, yarının programını ve takip listenizi açabilirsiniz. Seçilen maçın sağ panelindeki **Modeller** sekmesinden model dağılımlarına ve birlikte görülme oranlarına ulaşabilirsiniz. F11 tam ekranı açar. Esc tam ekrandan çıkar.
 
 - Maç satırından fiyat grafiğine, arşivdeki maçlara, k-NN, Poisson ve Dixon-Coles karşılaştırmasına ulaşabilirsiniz. Poisson modeli benzer oranlı örneklerin ortalama gollerini kullanır. Dixon-Coles düşük skorlara düzeltme uygular. Wilson aralığı örnek sıklığının belirsizliğini gösterir.
 - Geçmiş test seçili tarihteki son 100 uygun arşiv kaydını, her biri için önceki maçlarla değerlendirir. Arşivler arasında isim farklılıkları ve mükerrer maçlar olabilir. Fiyatların kaydedildiği anlar değişebilir.
 - Kadro ve olaylar sekmesinde ESPN kapsamına göre maç istatistikleri ve kadrolar bulunur. Büro karşılaştırması BSD'nin tek maçlık açık akışını kullanır.
-- Model karnesinde tarih, lig ve model filtreleri ile Excel uyumlu CSV ve tarayıcıdan PDF yazdırma bulunur. Veri ve ayarlar bölümünden çevrimdışı mobil bülten ve veritabanı yedeği oluşturabilirsiniz.
+- AI raporlarında tarih, arşivdeki lig ve model filtreleri ile CSV ve PDF çıktısı bulunur. Veri merkezi bölümünden çevrimdışı mobil bülten ve veritabanı yedeği oluşturabilirsiniz.
 - Geri yüklemek için uygulama kapalıyken `py -3 pro.py --restore "data/yedekler/YEDEK.db"` komutunda kendi yedek dosyanızı belirtin. Mevcut veritabanı önce otomatik yedeklenir.
 
 ## Çalıştırma

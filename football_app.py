@@ -8,6 +8,7 @@ from tkinter import ttk
 
 import research
 import stadium_ui
+import native_pro
 import match_center
 import pilot
 import football_data
@@ -48,9 +49,16 @@ class Desk(ttk.Frame):
         self.failed = set()
         self.messages = queue.Queue()
         self.shown = {}
-        self.stadium=stadium_ui.Stadium(self)
-        self.stadium.pack(fill="x",pady=(0,6))
-        filters = ttk.LabelFrame(self, text="Maç filtreleri", padding=(10,5))
+        header=ttk.Frame(self)
+        header.pack(fill="x",pady=(3,8))
+        self.heading=ttk.Label(header,font=("Segoe UI",18,"bold"))
+        self.heading.pack(side="left")
+        ttk.Button(header,text="Yenile",command=self.refresh,style="Quick.TButton").pack(side="right")
+        self.updated=ttk.Label(header,style="Muted.TLabel")
+        self.updated.pack(side="right",padx=14)
+        self.metrics=native_pro.Metrics(self,self)
+        self.metrics.pack(fill="x",pady=(0,6))
+        filters = ttk.Frame(self,style="Panel.TFrame",padding=(12,9))
         filters.pack(fill="x")
         self.search, self.low, self.high = (tk.StringVar() for _ in range(3))
         self.day = ttk.Combobox(filters, state="readonly", width=12)
@@ -83,7 +91,7 @@ class Desk(ttk.Frame):
         bar.pack(fill="x", pady=(4,2))
         self.info = ttk.Label(self, style="Muted.TLabel")
         self.info.pack(side="bottom",anchor="w",pady=(3,0))
-        self.reload = ttk.Button(bar, text="Yenile", command=self.refresh)
+        self.reload = ttk.Button(bar, text="Kompakt", command=self.density)
         self.reload.pack(side="right")
         ttk.Button(bar, text="Oran kayıtlarım", command=lambda: odds_journal.history(self)).pack(side="right", padx=4)
         self.analyze = ttk.Button(bar, text="Oran analizi", style="Cyan.TButton", command=self.analyze_match)
@@ -92,8 +100,7 @@ class Desk(ttk.Frame):
         self.special.pack(side="right",padx=4)
         quick=self.quick_tools=ttk.Frame(bar)
         quick.pack(side="left",fill="x",expand=True)
-        for title in ("Bugün","Yarın","Canlı","Tümü"):
-            ttk.Button(quick,text=title,command=lambda v=title:self.quick(v)).pack(side="left")
+        ttk.Button(quick,text="Tüm günler",command=lambda:self.quick("Tümü")).pack(side="left",padx=(0,6))
 
         ttk.Checkbutton(quick,text="İzlediklerim",variable=self.watch_only,command=self.render).pack(side="left")
         ttk.Button(quick,text="İzle / bırak",command=self.toggle_watch).pack(side="left")
@@ -119,23 +126,28 @@ class Desk(ttk.Frame):
             ("home","Ev sahibi",132,"w"),("score","Skor",52,"center"),("away","Deplasman",132,"w"),
             ("state","Durum",85,"w"),("1","1",48,"e"),("X","X",48,"e"),("2","2",48,"e")])
         body.pack(fill="both",expand=True)
-        self.table.tag_configure("alternate",background="#172a39")
+        self.table.tag_configure("alternate",background="#172436")
         self.table.tag_configure("live",background=theme.C["cyan_dark"],foreground=theme.C["cyan"])
         self.table.bind("<<TreeviewSelect>>",self.details)
         for col in self.table["columns"]:
             self.table.heading(col,command=lambda c=col:self.sort_by(c))
         self.table.bind("<Double-1>",self.cell_filter)
         self.table.bind("<Configure>",self.fit_columns)
-        tabs=ttk.Notebook(right)
+        self.stadium=stadium_ui.Stadium(right)
+        self.stadium.pack(fill="x",pady=(0,6))
+        tabs=self.tabs=ttk.Notebook(right)
         tabs.pack(fill="both",expand=True)
         self.terminal=stadium_ui.Terminal(tabs)
         prices=ttk.Frame(tabs,style="Panel.TFrame")
         info=ttk.Frame(tabs,style="Panel.TFrame",padding=8)
         tabs.add(self.terminal,text="Analiz")
+        self.models=native_pro.Analysis(tabs)
+        tabs.add(self.models,text="Modeller")
         tabs.add(prices,text="Oranlar")
         tabs.add(info,text="Bilgi")
         self.center=match_center.MatchCenter(tabs,self)
-        tabs.insert(1,self.center,text="Maç merkezi")
+        tabs.insert(2,self.center,text="Takip")
+        tabs.bind("<<NotebookTabChanged>>",self.show_models)
         self.match = ttk.Label(info,style="Panel.TLabel",font=(theme.FONT,14,"bold"),wraplength=355)
         self.match.pack(anchor="w")
         self.meta = ttk.Label(info,style="PanelMuted.TLabel",wraplength=355)
@@ -151,6 +163,15 @@ class Desk(ttk.Frame):
             var.trace_add("write",self.render)
         self.switch("board")
         self.after_idle(self.tick)
+
+    def show_models(self,*_):
+        if self.tabs.select()==str(self.models):
+            self.models.show(self.shown.get(next(iter(self.table.selection()),None)))
+
+    def density(self):
+        compact=self.reload["text"]=="Kompakt"
+        ttk.Style(self).configure("Treeview",rowheight=26 if compact else 36)
+        self.reload.configure(text="Rahat" if compact else "Kompakt")
 
     def fit_columns(self,event):
         widths=(92,100,126,44,126,72,42,42,42)
@@ -216,6 +237,7 @@ class Desk(ttk.Frame):
 
     def switch(self, mode):
         self.mode = mode
+        self.heading.configure(text="Futbol bülteni" if mode=="board" else "Canlı skor")
         if mode == "scores":
             self.live_toggle.pack(side="right",padx=8)
         else:
@@ -276,6 +298,9 @@ class Desk(ttk.Frame):
                 app.show_notice(recent["title"]+" · "+recent["detail"])
             coupons.build()
             if app.coupon_desk.winfo_ismapped():app.coupon_desk.render()
+        if app.current=="moves":
+            if changed:app.workspace.refresh_prices()
+            if time.monotonic()>=self.due["board"]:self.refresh("board")
         if app.high_picks.winfo_ismapped() and (changed or app.high_picks.version!=(self.snap["board"].get("received"),macnet.day_of(time.time())) and not app.high_picks.busy):
             app.high_picks.refresh(self.snap["board"])
         if (app.high_picks.winfo_ismapped() or app.coupon_desk.winfo_ismapped()) and time.monotonic()>=self.due["board"] and "board" not in self.busy:
@@ -365,7 +390,9 @@ class Desk(ttk.Frame):
             self.table.selection_set(selection[0])
             if pos:self.table.yview_moveto(pos[0])
         elif self.shown:
-            self.table.selection_set(next(iter(self.shown)))
+            first=next((k for k,r in self.shown.items() if r["state"]=="0" and r["ts"]>now),next(iter(self.shown))) if board else next(iter(self.shown))
+            self.table.selection_set(first)
+            self.table.see(first)
         self.matches_count.configure(text=f"{len(self.shown)} maç")
         self.details()
         ts=snap.get("source_time") or snap["received"]
@@ -380,7 +407,8 @@ class Desk(ttk.Frame):
         self.alert_button.configure(text=f"Oran uyarıları ({fired})" if fired else "Oran uyarıları")
         self.filter_note.configure(text=" · ".join(f"{m} {s} [{l or '–'} / {h or '–'}]" for m,s,l,h in self.rules),wraplength=240)
         self.info.configure(text="  ·  ".join(filter(None,[f"{len(self.shown)} gösterilen · {sum(1 for r in rows.values() if selected_day in ('Tümü',macnet.day_of(r['ts'])))} yüklenen · {source_count} kaynak","MacSonuclari1",stamp,note])))
-        self.reload.configure(state="disabled" if self.mode in self.busy else "normal")
+        self.updated.configure(text="Yenileniyor…" if self.mode in self.busy else ("Son güncelleme  "+stamp if stamp else "Bülten bekleniyor"))
+        self.metrics.update_counts()
 
     def analyze_match(self,special=False):
         selected = self.table.selection()
@@ -395,6 +423,7 @@ class Desk(ttk.Frame):
         for btn in (self.analyze,self.special):btn.configure(state="normal" if r else "disabled")
         self.prices.delete(*self.prices.get_children())
         self.center.show(selection[0] if selection else None,r)
+        self.show_models()
         self.stadium.show("Futbol bülteni" if self.mode=="board" else "Canlı skor",r)
         if not r:
             self.terminal.show(None,None,{})
@@ -433,25 +462,28 @@ class App(tk.Tk):
         super().__init__()
         db.init_db()
         theme.apply(self,hide_tabs=False)
-        self.title("Oddscope · Futbol")
+        self.title("Oddscope Pro  |  Futbol")
         self.geometry(f"{min(1550,self.winfo_screenwidth()-40)}x{min(940,self.winfo_screenheight()-90)}")
         self.minsize(900,580)
         self.rail=ttk.Frame(self,style="Sidebar.TFrame",padding=10)
         self.rail.pack(side="left",fill="y")
-        self.brand=tk.Canvas(self.rail,width=152,height=48,highlightthickness=0,bg=theme.C["sidebar"])
-        self.brand.create_oval(4,10,30,36,outline=stadium_ui.LIME,width=2)
-        self.brand.create_arc(9,15,25,31,start=35,extent=285,style="arc",outline=stadium_ui.LIME,width=2)
-        self.brand.create_line(17,23,29,7,fill=stadium_ui.LIME,width=3)
-        self.brand.create_text(36,23,text="ODDSCOPE",anchor="w",fill="#f2f7ed",font=("Bahnschrift",17,"bold"))
-        self.brand.pack(anchor="w",pady=(6,20))
-        import pro
-        self.pro_button=ttk.Button(self.rail,text='Oddscope Pro',style='Cyan.TButton',command=pro.launch)
+        self.brand=tk.Canvas(self.rail,width=180,height=48,highlightthickness=0,bg=theme.C["sidebar"])
+        self.brand.create_oval(4,10,30,36,outline=theme.C["cyan"],width=2)
+        self.brand.create_arc(9,15,25,31,start=35,extent=285,style="arc",outline=theme.C["cyan"],width=2)
+        self.brand.create_line(17,23,29,7,fill=theme.C["cyan"],width=3)
+        self.brand.create_text(38,23,text="ODDSCOPE",anchor="w",fill="#f2f7ed",font=("Bahnschrift",15,"bold"))
+        self.brand.create_text(146,23,text="PRO",anchor="w",fill=theme.C["cyan"],font=("Bahnschrift",10,"bold"))
         self.nav={}
-        self.links=(("board","Futbol bülteni"),("scores","Canlı skor"),("coupons","Günün kuponları"),
-                    ("high","Yüksek oranlar"),("won","Tutanlar"),("toto","Spor Toto"),("report","AI raporları"))
+        self.links=(("board","Futbol bülteni"),("scores","Canlı skor"),("espn","Kadro ve olaylar"),
+                    ("moves","Oran hareketleri"),("high","Yüksek oranlar"),("test","Geçmiş test"),
+                    ("coupons","Günün kuponları"),("won","Tutanlar"),("toto","Spor Toto"),
+                    ("report","AI raporları"),("data","Veri merkezi"))
+        self.groups={key:ttk.Label(self.rail,text=text,style="SideStat.TLabel") for key,text in
+                     (("board","MAÇ MERKEZİ"),("moves","ANALİZ"),("coupons","KUPONLAR"),("report","RAPORLAR"))}
+        icons=dict(zip(dict(self.links),"▤ ● ♟ ↗ ◆ ◷ ▥ ★ ◉ ▦ ⚙".split()))
         self.current="board"
         for key,label in self.links:
-            btn=ttk.Button(self.rail,text=label,command=lambda k=key:self.open(k))
+            btn=ttk.Button(self.rail,text=icons[key]+"    "+label,command=lambda k=key:self.open(k))
             btn.pack(fill="x",pady=2)
             self.nav[key]=btn
         self.tools_button=ttk.Menubutton(self.rail,text="Arşiv ve veriler")
@@ -472,12 +504,15 @@ class App(tk.Tk):
         for key,label in self.links:pages.add_command(label=label,command=lambda k=key:self.open(k))
         self.pages_button.configure(menu=pages)
         self.compact=None
+        self.workspace=native_pro.Workspace(self)
         self.high_picks=high_odds.Picks(self)
         self.coupon_desk=coupon_ui.CouponDesk(self)
         self.tab_bulletin=Desk(self)
         self.reports=forecast_ui.ReportsTab(self,self)
         self.open("board")
         self.bind("<Configure>",self.resize)
+        self.bind("<F11>",lambda _:self.attributes("-fullscreen",not self.attributes("-fullscreen")))
+        self.bind("<Escape>",lambda _:self.attributes("-fullscreen",False))
         self.bind("<Control-f>",lambda _:self.tab_bulletin.entry.focus_set() if self.tab_bulletin.winfo_ismapped() else None)
 
     def show_notice(self,message):
@@ -495,29 +530,31 @@ class App(tk.Tk):
 
     def resize(self,event):
         if event.widget is not self:return
-        compact=event.width<1240
-        self.tab_bulletin.stadium.configure(height=60 if event.height<720 else 142)
+        compact=event.width<1220 or event.height<690
+        self.tab_bulletin.stadium.configure(height=64 if event.height<800 else 104)
+        self.tab_bulletin.metrics.configure(height=1 if event.height<680 else 86)
         if compact==self.compact:return
         quick=self.tab_bulletin.quick_tools
         quick.pack_forget()
         if compact:quick.pack(side="bottom",fill="x",before=self.tab_bulletin.reload)
         else:quick.pack(side="left",fill="x",expand=True)
         self.compact=compact
-        visible=next((w for w in (self.tab_bulletin,self.reports,self.coupon_desk,self.high_picks) if w.winfo_manager()=="pack"),None)
+        visible=next((w for w in (self.tab_bulletin,self.reports,self.coupon_desk,self.high_picks,self.workspace) if w.winfo_manager()=="pack"),None)
         self.rail.pack_forget()
         self.rail.pack(side="top" if compact else "left",fill="x" if compact else "y",before=visible)
         for widget in self.rail.winfo_children():
             widget.pack_forget()
         if compact:
             self.brand.pack(side="left",padx=(0,14))
-            self.pro_button.pack(side='left',padx=4)
+
             self.pages_button.pack(side="left")
             self.radar_button.pack(side="left",padx=4)
             self.tools_button.pack(side="right")
         else:
-            self.brand.pack(anchor="w",pady=(6,20))
-            self.pro_button.pack(fill='x',pady=4)
-            for btn in self.nav.values():btn.pack(fill="x",pady=2)
+            self.brand.pack(anchor="w",pady=(2,5))
+            for key,btn in self.nav.items():
+                if key in self.groups:self.groups[key].pack(anchor="w",padx=10,pady=(12,5))
+                btn.pack(fill="x",pady=1)
             self.radar_button.pack(fill="x",pady=5)
             self.tools_button.pack(side="bottom",fill="x")
         self.tab_bulletin.split.after_idle(self.adjust_split)
@@ -529,6 +566,7 @@ class App(tk.Tk):
     def open(self,key):
         self.current=key
         self.pages_button.configure(text=dict(self.links)[key]+"  ▾")
+        self.workspace.pack_forget()
         self.tab_bulletin.pack_forget()
         self.reports.pack_forget()
         self.high_picks.pack_forget()
@@ -539,6 +577,9 @@ class App(tk.Tk):
             self.tab_bulletin.pack(fill="both",expand=True)
             self.tab_bulletin.switch(key)
             self.after_idle(self.adjust_split)
+        elif key in ("test","espn","moves","data"):
+            self.workspace.pack(fill="both",expand=True)
+            self.workspace.show(key)
         elif key=="high":
             self.high_picks.pack(fill="both",expand=True)
             self.high_picks.refresh(self.tab_bulletin.snap["board"])
