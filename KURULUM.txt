@@ -1,0 +1,3 @@
+Windows: Python 3.10 veya üstü ve Tk gerekir.
+ZIP dosyasını bir klasöre çıkarın. Bu klasörde py -3 -m pip install -r requirements.txt komutunu çalıştırın. Ardından baslat.bat dosyasını açın.
+Veriler data/ klasöründe saklanır. Günlük raporlar data/raporlar altında yayımlanır.

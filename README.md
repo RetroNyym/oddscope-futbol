@@ -1,2 +1,65 @@
-# oddscope-futbol
-Windows için Türkçe futbol oran analizi, İddaa bülteni, canlı maç takibi ve geçmiş oran karşılaştırması.
+# Oddscope · Futbol oran analizi ve canlı maç takibi
+
+Oddscope, Windows üzerinde çalışan Türkçe bir futbol analiz uygulamasıdır. Günlük İddaa bültenini filtreler, oran hareketlerini izler ve İY/MS, 6+ gol ve doğru skor seçimlerinin geçmişte kaç maçta görüldüğünü gösterir.
+
+[Kurulum ve indirme](docs/index.html#kurulum) · [Yüzdeler nasıl okunur?](docs/yontem.html)
+
+**Yüksek oranlar** düğmesinde takım, seçim ve alt oran sınırıyla arama yapabilirsiniz. Her satır geçmiş isabet sayısını, örnek büyüklüğünü ve karşılaştırma yöntemini gösterir. **Arşiv ve veriler → Bülten kapsamı ve performans karnesi** ekranında gerçekleşen sonuçları ve iade edilen seçimleri inceleyebilirsiniz.
+
+## Çalıştırma
+
+Windows üzerinde Python 3.10+ ve Tk gerekir.
+
+```bat
+py -3 -m pip install -r requirements.txt
+py -3 main.py
+```
+
+**Futbol Bülteni** kaynağın yayımladığı tarihleri birleştirir. Takım, lig, maç kodu, tarih, market, seçim ve oran aralığıyla filtreleyebilirsiniz. Bir karşılaşma seçildiğinde sağ panelde kaynağın sunduğu açılış ve güncel oranlar görünür.
+
+**Canlı Skor** ekranı açıkken 60 saniyede bir yenilenir. Başlama saatleri Türkiye saatidir. Oynanan maçlar üstte yer alır. Bülten açıkken beş dakikada bir yenilenir. Kaynak erişilemezse son alınan veri ve bağlantı durumu gösterilir.
+
+**AI Raporları** maç öncesi kaydedilmiş model tahminlerini izler. MacSonuclari1 maçları için yeterli veri varsa benzer oranlı 60 geçmiş maçtan yerel k-NN tahmini üretilir. Diğer modellerin adı rapor satırında gösterilir. **Spor Toto** son programdaki tahminleri bir araya getirir. İsabet yüzdesi yalnızca kesin sonucu eşleştirilmiş maçlardan hesaplanır.
+
+Uygulama açıkken raporlar saatlik güncellenir. Bağımsız güncellemek için `py -3 forecasts.py` kullanılabilir. Yerel SQLite kayıtları `data/oranlar.db`, gün bazındaki HTML yayınları `data/raporlar/` içindedir.
+
+
+## Bülten ve analiz araçları
+
+Bugün, Yarın ve Canlı düğmeleri görünümü değiştirir. Başlıklar tabloyu sıralar. Lig, takım ve MS oranı hücrelerine çift tıklayarak filtre uygulayabilirsiniz. İzle / bırak maçları takip listenize ekler. Veri kapsamı ekranı, akış ve lig bazında maç sayısını ve eksik MS oranlarını gösterir.
+
+Filtrelerim ekranında bültendeki oran koşulunu ekleyin. Bir sonraki marketi seçerek koşulları birleştirebilir, isimle kaydedebilir, bugünkü bülteni tarayabilir veya arşiv sonuçlarıyla geçmiş test yapabilirsiniz. Geçmiş test, arşivdeki son oranları kullanır.
+
+Oran analizi penceresinde seçili oranı notla kaydedebilir veya eşiğe ulaşınca uygulamadaki Oran uyarıları listesine düşen bir uyarı kurabilirsiniz. Uyarılar bülten yenilendikçe değerlendirilir. Benzer maçlar, saha formu, ikili rekabet ve zaman damgalı oran değişimleri ayrı sekmelerdedir. Oran kayıtlarım, desteklenen marketlerde sonucu ve dönem isabetini gösterir. Tabloların sağ tık menüsünden görünen satırları CSV olarak kaydedebilirsiniz.
+
+Büro arşivi ekranında bir lig ve sezon seçip Arşivi getir düğmesine basın. Seçilen büronun ilk kayıt ve kapanış oranlarını inceleyebilirsiniz. Verisi bulunan sezon ve bürolar kaynağa bağlıdır.
+
+AI Raporları ekranı gün, son 30 gün ve modele göre süzülebilir. Yeni yerel k-NN tahminlerinin 60 örnek maçı saklanır. Spor Toto sekmesi son programın sonuçlanan ve doğru bilinen maçlarını gösterir.
+
+Çevrimdışı arayüz ve hesap testleri için `python -m unittest -v test_football_desk` komutunu çalıştırın.
+
+
+## Günün kuponları ve tutanlar
+
+Bültenin üstündeki **Maç filtreleri** panelinde lig, durum, gün, takım ve oran aralığı seçilebilir. **Koşul ekle** birden fazla oran şartını birleştirir.
+
+**Günün kuponları**, aynı gün başlayacak maçları model olasılığına göre sıralar. Son bir saat içinde gözlenmiş bülten oranları ve maç öncesi tahminleri bulunan karşılaşmalardan iki maçlık ve üç maçlık ayrı kuponlar oluşturur. Yeterli maç varsa bülten ve rapor güncellemelerinde otomatik kaydedilir. Haftalık Spor Toto için ilk başlama saatinden önce 15 tahminin tamamı gerekir. Kupon seçimi, tahmin ve oran kayıt anında sabitlenir. **Tutanlar** kesin sonucu belli olmuş kazanan kuponları gösterir. Spor Toto'da bu liste için 15 doğru gerekir. İddaa'da iade edilen ayaklar değerlendirme dışında kalır.
+
+**Skor ve İY/MS** seçili maçın skor ve ilk yarı/maç sonucu dağılımlarını açar. Model, marjı arındırılmış MS oranları benzer olan bitmiş maçlardan en yakın 120 örneği kullanır. Her bahis türü için en az 30 örnek gerekir. Yüzdeler geçmiş sonuç sıklığıdır. Yüksek oran filtresi, kaynağın sunduğu 3,00, 5,00 veya 10,00 ve üzeri oranları gösterir.
+
+
+**Yüksek riskli kuponlar** bölümünde iki ayrı maçtan skor ikilisi, İY/MS ikilisi ve karma ikili önerilir. Her ayak için en az 3,00 oran gerekir. Uygun seçimler benzer maçlardaki görülme yüzdesine göre sıralanır. Yüzdenin yanında örnek sayısı bulunur. Günün kuponları ekranındaki Göster alanından Yüksek risk seçilebilir. Kuponlar kişisel takibe yalnızca Takibe al düğmesine basıldığında eklenir. Kesin devre skoru eksikse İY/MS sonucu beklemede kalır.
+
+
+## Maç merkezi ve ligler
+
+Seçili maçın sağ panelindeki **Maç merkezi** sekmesinde ev sahibi, deplasman takımı veya lig takip edilebilir. İzlediklerim filtresi bireysel maçları ve favorilerle eşleşen bülten maçlarını listeler. Uygulama açıkken takip edilen karşılaşmalardaki skor değişiklikleri, skor düzeltmeleri ve maç durumu geçişleri için uygulama içi bildirim gösterilir. Olay zamanı kaynağın gözlem zamanıdır. Devre skoru varsa ilk yarı ve normal sürenin ikinci yarısı ayrı gösterilir.
+
+**Arşiv ve veriler → Takip bildirimleri** son 300 bildirimi açar. **Lig puan durumu** altı lig için ESPN tablosunu getirir ve son başarılı kaydı çevrimdışı saklar.
+
+
+## Oran radarı
+
+Sol menüdeki Oran radarı, dört ayrı görünüm sunar. **Canlı büro oranları** BSD'nin açık yayınıdır (aynı anda bir maç, market başına en fazla sekiz büro). Dakika, market, büro, seçim, oran aralığı ve ilk fiyata göre yükseliş/düşüş birlikte filtrelenebilir. En iyi oran yalnız aynı maç, market, çizgi ve seçimde karşılaştırılır. Pencere açıkken bu akış 30 saniyede bir yenilenir. **Bülten hareketleri** MacSonuclari1 maç öncesi oranlarını tarar. **Canlı maç çizgileri** TotalCorner'ın halka açık tablosundaki skor, dakika, handikap, gol ve korner çizgilerini gösterir. Çizgiler ondalık bahis fiyatı değildir. **Büro kataloğu** OranMerkezi'nin halka açık büro seçim menüsünden alınır. Kaynak saati veya son alım zamanı ekranda gösterilir.
+
+Büro arşivinde seçilen sezon ve ligde fiyatı bulunan bürolar listelenir. Sezonun tüm liglerini getir düğmesi 12 ligin CSV dosyalarını yerel arşive alır. Kaynaklar: [BSD açık canlı yayın](https://sports.bzzoiro.com/odds-pro/live-example/), [TotalCorner](https://www.totalcorner.com/match/today), [OranMerkezi](https://www.oranmerkezi.com/index.php/giris/bookmakerorananalizi/futbol.html), [Football-Data alan açıklamaları](https://www.football-data.co.uk/notes.txt).
