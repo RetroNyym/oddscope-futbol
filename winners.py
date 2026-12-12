@@ -12,6 +12,22 @@ SCORE = "Maç Skoru"
 MS = "Maç Sonucu"
 
 
+LEVELS = ("Standart", "Riskli", "Yüksek risk", "Çok yüksek risk")
+
+
+def risk_level(row):
+    if row["ticket_level"]:
+        return LEVELS[row["ticket_level"]], "Kupon sınıfı"
+    price, prob = row["price"], row["prob"]
+    if price:
+        level = sum(price >= threshold for threshold in (2, 3, 10))
+        return LEVELS[level], "Kayıtlı orana göre"
+    if prob is not None:
+        level = sum(prob <= threshold for threshold in (.5, 1/3, .1))
+        return LEVELS[level], "Model yüzdesine göre"
+    return "Belirsiz", "Oran ve yüzde yok"
+
+
 def connection():
     con = research.connection()
     con.execute("""CREATE TABLE IF NOT EXISTS high_candidates(
@@ -46,7 +62,7 @@ def collect(tickets):
         LEFT JOIN archive_games g ON g.event='mac:'||s.event""")}
     hits={}
 
-    def add(event,kickoff,match,market,pick,price,prob,source,saved):
+    def add(event,kickoff,match,market,pick,price,prob,source,saved,ticket_level=0):
         game=games.get(event)
         if game and game["state"]!="4":return
         side=pick.replace("X","0") if market in (MS,HALF) else pick
@@ -58,8 +74,9 @@ def collect(tickets):
                 if game["h"] is not None and game["a"] is not None:
                     score=f"{game['h']}-{game['a']} / "+score
             hits[key]=dict(kickoff=kickoff,match=match,market=market,pick=side,score=score,
-                           price=price,prob=prob,sources=[],saved=saved)
+                           price=price,prob=prob,sources=[],saved=saved,ticket_level=0)
         item=hits[key]
+        item["ticket_level"]=max(item["ticket_level"],ticket_level)
         if source not in item["sources"]:item["sources"].append(source)
         if item["price"] is None and price:item["price"]=price
         if item["prob"] is None:item["prob"]=prob
@@ -68,7 +85,8 @@ def collect(tickets):
         for leg in t["legs"]:
             if leg["status"]=="İsabet" and t["created"]<leg["kickoff"]:
                 add(leg["event"],leg["kickoff"],leg["home"]+" – "+leg["away"],leg.get("market",MS),
-                    leg["pick"],leg.get("price"),leg["probability"],t["title"],t["created"])
+                    leg["pick"],leg.get("price"),leg["probability"],t["title"],t["created"],
+                    3 if "/risk/ek/" in t["code"] else 2 if t["risky"] else 0)
     for r in forecasts.connection().execute("SELECT * FROM daily_forecasts WHERE pick=result AND saved<kickoff"):
         add(r["event"],r["kickoff"],r["home"]+" – "+r["away"],MS,r["pick"],None,
             r["probability"],r["product"]+" · "+r["model"],r["saved"])
@@ -94,6 +112,8 @@ def collect(tickets):
     for r in con.execute("""SELECT c.* FROM high_candidates c JOIN settled_games s
             ON c.event=s.event WHERE s.state='4' AND c.saved<c.kickoff"""):
         check("mac:"+r["event"],r,r["market"],r["pick"],r["price"],r["probability"],"Yüksek oranlar · aday")
+    for item in hits.values():
+        item["risk"], item["basis"] = risk_level(item)
     return sorted(hits.values(),key=lambda r:(-datetime.fromtimestamp(r["kickoff"],forecasts.TR).date().toordinal(),
         -(r["price"] or 0),-r["kickoff"],r["match"],r["market"]))
 
@@ -107,20 +127,41 @@ class Winners(ttk.Frame):
         self.count=ttk.Label(bar,style="Muted.TLabel")
         self.count.pack(side="left",padx=18)
         ttk.Button(bar,text="Tutan kuponlar",command=open_tickets,style="Cyan.TButton").pack(side="right")
+        filters=ttk.Frame(self)
+        filters.pack(fill="x",pady=(0,6))
+        self.active="Tümü"
+        self.buttons={}
+        for i,name in enumerate(("Tümü",*LEVELS)):
+            filters.columnconfigure(i,weight=1,uniform="risk")
+            button=ttk.Button(filters,command=lambda label=name:self.apply_filter(label))
+            button.grid(row=0,column=i,sticky="ew",padx=3)
+            self.buttons[name]=button
+        ttk.Label(self,style="Muted.TLabel",wraplength=900,
+            text="Kupon sınıfı önceliklidir. Diğer seçimlerde risk eşikleri sırasıyla 2,00 / 3,00 / 10,00 oran veya oran yoksa %50 / %33,3 / %10 ve altıdır.").pack(anchor="w",pady=(0,8))
         self.detail=ttk.Label(self,wraplength=810,style="Panel.TLabel",padding=12)
         self.detail.pack(side="bottom",fill="x",pady=8)
         frame,self.table=add_tree(self,[
             ("day","Maç · TSİ",123,"w"),("match","Karşılaşma",225,"w"),("type","Pazar",92,"w"),
             ("pick","Seçim",62,"center"),("price","Oran",62,"center"),("prob","Yüzde",66,"center"),
-            ("score","İY / MS",90,"center"),("source","Kaynak",200,"w")])
+            ("score","İY / MS",90,"center"),("risk","Risk sınıfı",117,"w"),("source","Kaynak",145,"w")])
         frame.pack(fill="both",expand=True)
         self.table.tag_configure("turn",foreground="#62e7ba")
         self.table.bind("<<TreeviewSelect>>",self.describe)
         self.rows=[]
+        self.all_rows=[]
 
     def render(self,tickets):
         rows=collect(tickets)
-        if rows==self.rows and rows:return
+        if rows==self.all_rows and rows:return
+        self.all_rows=rows
+        self.apply_filter(self.active)
+
+    def apply_filter(self,label):
+        self.active=label
+        for name,button in self.buttons.items():
+            count=len(self.all_rows) if name=="Tümü" else sum(r["risk"]==name for r in self.all_rows)
+            button.configure(text=f"{name}  ·  {count}",style="Cyan.TButton" if label==name else "Quick.TButton")
+        rows=[r for r in self.all_rows if label=="Tümü" or r["risk"]==label]
         selected=self.table.selection()
         previous=self.rows[int(selected[0])] if selected else None
         self.rows=rows
@@ -131,7 +172,7 @@ class Winners(ttk.Frame):
             self.table.insert("","end",iid=str(i),tags=("turn",) if market=="İY/MS" else (),values=(
                 datetime.fromtimestamp(r["kickoff"],forecasts.TR).strftime("%d.%m.%y %H:%M"),r["match"],market,
                 r["pick"],f"{r['price']:.2f}" if r["price"] else "—",f"{r['prob']:.1%}" if r["prob"] is not None else "—",
-                r["score"]," · ".join(r["sources"])))
+                r["score"],r["risk"]," · ".join(r["sources"])))
         if rows:
             index=str(rows.index(previous)) if previous in rows else "0"
             self.table.selection_set(index)
@@ -141,9 +182,9 @@ class Winners(ttk.Frame):
     def describe(self,*_):
         selected=self.table.selection()
         if not selected:
-            self.detail.configure(text="Henüz kesinleşen isabetli seçim yok.")
+            self.detail.configure(text="Bu sınıfta isabet yok. Tümü ile diğer seçimleri görebilirsin." if self.all_rows else "Henüz kesinleşen isabetli seçim yok.")
             return
         r=self.rows[int(selected[0])]
         stamp=datetime.fromtimestamp(r["saved"],forecasts.TR).strftime("%d.%m.%Y %H:%M")
-        self.detail.configure(text=f"{r['match']}   ·   {r['market']}   {r['pick']}   ·   Kayıt {stamp} TSİ\n"+"   /   ".join(r["sources"]))
+        self.detail.configure(text=f"{r['match']}   ·   {r['market']}   {r['pick']}   ·   {r['risk']} ({r['basis']})   ·   Kayıt {stamp} TSİ\n"+"   /   ".join(r["sources"]))
 
