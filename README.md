@@ -1,10 +1,22 @@
-# Oddscope · Futbol oran analizi ve canlı maç takibi
+# Oddscope | Futbol oran analizi ve İddaa bülteni
 
-Oddscope, Windows üzerinde çalışan Türkçe bir futbol analiz uygulamasıdır. Günlük İddaa bültenini filtreler, oran hareketlerini izler ve İY/MS, 6+ gol ve doğru skor seçimlerinin geçmişte kaç maçta görüldüğünü gösterir.
+**Bugünkü maçın oranları geçmişte hangi skorlarla sonuçlandı?** Oddscope ile bültende bir maç seçin, benzer oranları filtreleyin ve ilk yarı ile maç sonu sonuçlarını karşılaştırın.
 
-[Kurulum ve indirme](docs/index.html#kurulum) · [Yüzdeler nasıl okunur?](docs/yontem.html)
+**[Android APK indir](https://oddscope-feed.ramazanuzun1994.workers.dev/indir)** · **[Windows kurulumu](https://retronyym.github.io/oddscope-futbol/#kurulum)** · [Yıllara göre arşiv](https://retronyym.github.io/oddscope-futbol/arsiv.html) · [Analiz yöntemi](https://retronyym.github.io/oddscope-futbol/yontem.html)
 
-**Yüksek oranlar** düğmesinde takım, seçim ve alt oran sınırıyla arama yapabilirsiniz. Her satır geçmiş isabet sayısını, örnek büyüklüğünü ve karşılaştırma yöntemini gösterir. **Arşiv ve veriler → Bülten kapsamı ve performans karnesi** ekranında gerçekleşen sonuçları ve iade edilen seçimleri inceleyebilirsiniz.
+## 2000–2026 futbol oran arşivi
+
+| Dönem | Maç kaydı | Oran |
+| --- | ---: | ---: |
+| 28 Temmuz 2000 – 18 Aralık 2026 | **307.172** | **4.073.620** |
+
+18 Aralık 2026 sayımında skoru ve üç maç sonucu oranı bulunan kayıtlar esas alındı. Lig ve bahis türü kapsamı yıla göre değişir. Aynı maç farklı adlarla kaydedilmiş olabilir. Ham arşiv indirilen paketlere dahil değildir. Mobil karşılaştırmalar sınırlı bir örneklem kullanır. Windows sürümünde kapsam bilgisayara yüklenen verilere bağlıdır.
+
+### Benzer oranlı maçlarda ev sahibi ne sıklıkla kazandı?
+
+MS 1 oranı 1,80–1,90, beraberlik 3,30–3,60 ve MS 2 oranı 3,70–4,20 aralığında olan 2.463 kaydın 1.251’inde ev sahibi kazandı (%50,8). 650 maç berabere bitti, 562 maçı deplasman takımı kazandı. Bu yüzdeler geçmiş sonuçları özetler. Yeni maçın sonucunu garanti etmez.
+
+[Örnek filtreyi ve yıllık dağılımı inceleyin](https://retronyym.github.io/oddscope-futbol/arsiv.html#ornek)
 
 ## Ekran görüntüleri
 
