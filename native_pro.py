@@ -8,6 +8,8 @@ from tkinter import ttk, filedialog
 import forecasts
 import macnet
 import pro_models
+import club_archive
+import club_archive_ui
 import pro_live
 import theme
 from widgets import add_tree
@@ -78,6 +80,12 @@ class Analysis(ttk.Frame):
         super().__init__(parent,style="Panel.TFrame",padding=6)
         self.summary=ttk.Label(self,style="PanelMuted.TLabel",wraplength=330)
         self.summary.pack(anchor="w",pady=5)
+        self.row=None
+        self.serial=0
+        self.source=ttk.Combobox(self,state="readonly",values=pro_models.SOURCES)
+        self.source.current(0)
+        self.source.pack(fill="x",pady=3)
+        self.source.bind("<<ComboboxSelected>>",lambda _:self.show(self.row,force=True))
         self.options=ttk.Combobox(self,state="readonly",values=("Model karşılaştırması","Gol, skor ve İY/MS","Birlikte görülme"))
         self.options.current(0)
         self.options.pack(fill="x",pady=4)
@@ -87,20 +95,62 @@ class Analysis(ttk.Frame):
         self.key=None
         self.data={}
 
-    def show(self,row):
-        key=(row["ts"],row["home"],row["away"],row["state"],str(row["odds"].get("Maç Sonucu"))) if row else None
-        if self.key!=key:
-            self.key=key
+    def show(self,row,force=False):
+        self.row=row
+        source=self.source.get()
+        # A separate source keeps bookmaker prices and already saved Iddaa forecasts untouched.
+        try:
+            revision=club_archive.import_info().get("imported_at") if source==pro_models.CLUB_SOURCE else None
+        except (OSError,club_archive.sqlite3.Error) as exc:
+            self.serial+=1
+            self.key=None
+            self.data={}
+            for child in self.body.winfo_children():child.destroy()
+            self.summary.configure(text="Club Football arşivi okunamadı · "+str(exc))
+            return
+        key=(row["ts"],row["home"],row["away"],row["state"],str(row["odds"].get("Maç Sonucu")),source,revision) if row else None
+        if not force and self.key==key:return
+        self.key=key
+        self.serial+=1
+        serial=self.serial
+        self.data={}
+        if not row or source==pro_models.CURRENT_SOURCE:
             self.data=pro_models.explain(row) if row else {}
             self.render()
+            return
+        if not revision:
+            self.render()
+            self.summary.configure(text="Club Football arşivi henüz yüklenmedi. Veri merkezi üzerinden indirin.")
+            ttk.Button(self.body,text="Arşivi yükle",command=lambda:club_archive_ui.window(self,selected=row)).pack(anchor="w")
+            return
+        for child in self.body.winfo_children():child.destroy()
+        self.summary.configure(text="Club Football benzer maçları hesaplanıyor…")
+        response=queue.Queue()
+        def worker():
+            try:response.put((pro_models.explain(row,source),None))
+            except Exception as exc:response.put((None,str(exc)))
+        def poll():
+            if self.serial!=serial:return
+            if response.empty():
+                self.after(120,poll)
+                return
+            data,error=response.get()
+            if error:
+                self.summary.configure(text="Arşiv analizi alınamadı · "+error)
+                return
+            self.data=data
+            self.render()
+        threading.Thread(target=worker,daemon=True).start()
+        self.after(100,poll)
 
     def render(self,*_):
         for child in self.body.winfo_children():child.destroy()
         d=self.data
         if not d.get("models"):
-            self.summary.configure(text="Başlamamış bir maç seçin. Tam 1-X-2 oranı ve en az 30 örnek gerekir.")
+            self.summary.configure(text=f"{self.source.get()} · {d.get('n',0)} örnek. Başlamamış bir maç, tam 1-X-2 oranı ve en az 30 örnek gerekir.")
             return
-        self.summary.configure(text=f"{d['n']} benzer maç · Maç öncesi 1-X-2 oranlarına göre")
+        self.summary.configure(text=f"{d.get('source',self.source.get())} · {d['n']} benzer maç · "
+            + ("Tarihsel Bet365 marjsız 1-X-2 (ayrı model)" if self.source.get()==pro_models.CLUB_SOURCE else "Maç öncesi 1-X-2 oranlarına göre"))
         choice=self.options.current()
         if choice==0:
             tree=grid(self.body,["Model","1","X","2"],[100,54,54,54])
@@ -111,6 +161,66 @@ class Analysis(ttk.Frame):
         else:
             tree=grid(self.body,["Sonuçlar","Birlikte","Korelasyon"],[160,60,85])
             fill(tree,[[a+" + "+b,f"{k}/{n}",c] for a,b,k,n,c in d["pairs"]])
+
+
+class ArchiveContext(ttk.Frame):
+    """Lazy selected-match form, Elo and meetings in the main desktop panel."""
+    def __init__(self,parent):
+        super().__init__(parent,style="Panel.TFrame",padding=6)
+        self.row=None
+        self.key=None
+        self.data={}
+        self.summary=ttk.Label(self,style="PanelMuted.TLabel",wraplength=330)
+        self.summary.pack(anchor="w",pady=4)
+        self.options=ttk.Combobox(self,state="readonly",values=("Ev sahibi · son 5","Deplasman · son 5","İkili rekabet"))
+        self.options.current(2)
+        self.options.pack(fill="x",pady=3)
+        self.options.bind("<<ComboboxSelected>>",self.render)
+        self.tree=grid(self,["Tarih","Karşılaşma","MS"],[83,150,48])
+        ttk.Button(self,text="Tüm arşiv ve maç detayları",command=lambda:club_archive_ui.window(self,selected=self.row)).pack(fill="x",pady=3)
+
+    def show(self,row):
+        self.row=row
+        try:
+            info=club_archive.import_info()
+        except (OSError,club_archive.sqlite3.Error) as exc:
+            self.data={}
+            self.key=None
+            fill(self.tree,[])
+            self.summary.configure(text="Arşiv okunamadı · "+str(exc))
+            return
+        key=(row["ts"],row["home"],row["away"],info.get("imported_at")) if row else None
+        if key==self.key and self.data:return
+        self.key=key
+        self.data={}
+        if not row or not info:
+            self.render()
+            return
+        day=datetime.fromtimestamp(row["ts"],forecasts.TR).date().isoformat()
+        try:
+            self.data=club_archive.team_context(row["home"],row["away"],day)
+        except Exception as exc:
+            self.summary.configure(text="Arşiv okunamadı · "+str(exc))
+            fill(self.tree,[])
+            return
+        self.render()
+
+    def render(self,*_):
+        d=self.data
+        if not d or self.row is None:
+            fill(self.tree,[])
+            self.summary.configure(text="Maç seçin ve Club Football arşivini Veri merkezinden yükleyin.")
+            return
+        key=("home","away","meetings")[self.options.current()]
+        items=d[key]
+        def eloline(side):
+            elo=d["elo"].get(side)
+            return f"{self.row[side]}: {elo['elo']:.0f} ({elo['date']})" if elo else f"{self.row[side]}: Elo yok"
+        lines=[eloline("home"),eloline("away"),f"{len(items)} geçmiş maç · Kaynak adlarıyla kesin eşleşme."]
+        if d["ambiguous"]:lines.append("Ülke eşleşmesi belirsiz; tam arşivden manuel kontrol edin.")
+        if not items:lines.append("Kaynak takım adları farklı olabilir veya tarihsel veri yok.")
+        self.summary.configure(text="\n".join(lines))
+        fill(self.tree,[[r["MatchDate"],r["HomeTeam"]+" – "+r["AwayTeam"],f"{r['FTHome']}:{r['FTAway']}"] for r in items])
 
 
 class Workspace(ttk.Frame):
@@ -144,13 +254,19 @@ class Workspace(ttk.Frame):
         for child in self.winfo_children():child.destroy()
         header=ttk.Frame(self)
         header.pack(fill="x",pady=(0,10))
-        ttk.Label(header,text={"test":"Geçmiş test","espn":"Kadro ve olaylar","moves":"Oran hareketleri","data":"Veri merkezi"}[page],style="Title.TLabel").pack(side="left")
+        ttk.Label(header,text={"test":"Geçmiş test","espn":"Kadro ve olaylar","moves":"Oran hareketleri","data":"Veri merkezi","club":"Club Football arşivi"}[page],style="Title.TLabel").pack(side="left")
         self.note=ttk.Label(self,style="Muted.TLabel",wraplength=740)
         self.note.pack(anchor="w",pady=4)
         getattr(self,page)(header)
 
+    def club(self,header):
+        club_archive_ui.panel(self)
+
     def test(self,header):
         day=ttk.Entry(header,width=13)
+        source=ttk.Combobox(header,state="readonly",values=pro_models.SOURCES,width=23)
+        source.current(0)
+        source.pack(side="right",padx=6)
         day.insert(0,datetime.now(forecasts.TR).date().isoformat())
         def start():
             try:end=datetime.strptime(day.get(),"%Y-%m-%d").replace(tzinfo=forecasts.TR)+timedelta(days=1)
@@ -158,7 +274,8 @@ class Workspace(ttk.Frame):
                 self.note.configure(text="Tarihi YYYY-AA-GG olarak girin.")
                 return
             fill(tree,[])
-            self.run(lambda:pro_models.backtest(min(end.timestamp(),datetime.now().timestamp())),display)
+            selected_source=source.get()
+            self.run(lambda:pro_models.backtest(min(end.timestamp(),datetime.now().timestamp()),selected_source),display)
         def display(rows):
             fill(tree,rows)
             if not rows:self.note.configure(text="Bu tarih için yeterli arşiv kaydı yok.")
@@ -246,6 +363,14 @@ class Workspace(ttk.Frame):
         ttk.Button(header,text="Mobil bülten",command=export).pack(side="right",padx=6)
         ttk.Button(header,text="Yedekle",command=backup,style="Cyan.TButton").pack(side="right")
         ttk.Button(header,text="Performans karnesi",command=lambda:pilot.window(self)).pack(side="right",padx=8)
+        club_info=club_archive.import_info()
+        club_text=(f"Club Football · {club_info['match_count']:,} maç / {club_info['elo_count']:,} Elo" if club_info
+                   else "Club Football · Arşiv yüklenmedi")
+        card=ttk.Frame(self,style="Panel.TFrame",padding=10)
+        card.pack(fill="x",pady=6)
+        ttk.Label(card,text=club_text,style="Panel.TLabel").pack(side="left")
+        ttk.Button(card,text="Arşivi aç / yükle",style="Cyan.TButton",command=lambda:self.master.open("club")).pack(side="right")
+
         ttk.Label(self,text="Son yedi ölçüm günü",style="Subtitle.TLabel").pack(anchor="w",pady=10)
         tree=grid(self,["Gün","Lig","Maç",*pilot.PICKS],[90,155,48]+[46]*7)
         fill(tree,pilot.coverage())
