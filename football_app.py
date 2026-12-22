@@ -9,6 +9,7 @@ from tkinter import ttk
 import research
 import stadium_ui
 import native_pro
+import club_archive_ui
 import match_center
 import pilot
 import football_data
@@ -147,6 +148,8 @@ class Desk(ttk.Frame):
         tabs.add(info,text="Bilgi")
         self.center=match_center.MatchCenter(tabs,self)
         tabs.insert(2,self.center,text="Takip")
+        self.club_context=native_pro.ArchiveContext(tabs)
+        tabs.add(self.club_context,text="Arşiv")
         tabs.bind("<<NotebookTabChanged>>",self.show_models)
         self.match = ttk.Label(info,style="Panel.TLabel",font=(theme.FONT,14,"bold"),wraplength=355)
         self.match.pack(anchor="w")
@@ -165,8 +168,11 @@ class Desk(ttk.Frame):
         self.after_idle(self.tick)
 
     def show_models(self,*_):
+        row=self.shown.get(next(iter(self.table.selection()),None))
         if self.tabs.select()==str(self.models):
-            self.models.show(self.shown.get(next(iter(self.table.selection()),None)))
+            self.models.show(row)
+        elif self.tabs.select()==str(self.club_context):
+            self.club_context.show(row)
 
     def density(self):
         compact=self.reload["text"]=="Kompakt"
@@ -477,10 +483,10 @@ class App(tk.Tk):
         self.links=(("board","Futbol bülteni"),("scores","Canlı skor"),("espn","Kadro ve olaylar"),
                     ("moves","Oran hareketleri"),("high","Yüksek oranlar"),("test","Geçmiş test"),
                     ("coupons","Günün kuponları"),("won","Tutanlar"),("toto","Spor Toto"),
-                    ("report","AI raporları"),("data","Veri merkezi"))
+                    ("report","AI raporları"),("data","Veri merkezi"),("club","Club Football arşivi"))
         self.groups={key:ttk.Label(self.rail,text=text,style="SideStat.TLabel") for key,text in
                      (("board","MAÇ MERKEZİ"),("moves","ANALİZ"),("coupons","KUPONLAR"),("report","RAPORLAR"))}
-        icons=dict(zip(dict(self.links),"▤ ● ♟ ↗ ◆ ◷ ▥ ★ ◉ ▦ ⚙".split()))
+        icons=dict(zip(dict(self.links),"▤ ● ♟ ↗ ◆ ◷ ▥ ★ ◉ ▦ ⚙ ▣".split()))
         self.current="board"
         for key,label in self.links:
             btn=ttk.Button(self.rail,text=icons[key]+"    "+label,command=lambda k=key:self.open(k))
@@ -494,6 +500,8 @@ class App(tk.Tk):
         tools.add_command(label="Lig puan durumu",command=lambda:league_table.window(self))
         tools.add_command(label="Takip bildirimleri",command=lambda:match_center.notifications(self.tab_bulletin))
         tools.add_command(label="Büro arşivi",command=lambda:book_archive.window(self))
+        tools.add_command(label="Club Football · Tarihsel arşiv",command=lambda:self.open("club"))
+        tools.add_command(label="Seçili maçın Club Football geçmişi",command=self.historical_match)
         tools.add_command(label="Veri kapsamı",command=lambda:research_ui.coverage(self.tab_bulletin))
         self.tools_button.configure(menu=tools)
         self.tools_button.pack(side="bottom",fill="x")
@@ -514,6 +522,10 @@ class App(tk.Tk):
         self.bind("<F11>",lambda _:self.attributes("-fullscreen",not self.attributes("-fullscreen")))
         self.bind("<Escape>",lambda _:self.attributes("-fullscreen",False))
         self.bind("<Control-f>",lambda _:self.tab_bulletin.entry.focus_set() if self.tab_bulletin.winfo_ismapped() else None)
+
+    def historical_match(self):
+        row=self.tab_bulletin.shown.get(next(iter(self.tab_bulletin.table.selection()),None))
+        club_archive_ui.window(self,selected=row)
 
     def show_notice(self,message):
         previous=getattr(self,"notice_button",None)
@@ -577,7 +589,7 @@ class App(tk.Tk):
             self.tab_bulletin.pack(fill="both",expand=True)
             self.tab_bulletin.switch(key)
             self.after_idle(self.adjust_split)
-        elif key in ("test","espn","moves","data"):
+        elif key in ("test","espn","moves","data","club"):
             self.workspace.pack(fill="both",expand=True)
             self.workspace.show(key)
         elif key=="high":

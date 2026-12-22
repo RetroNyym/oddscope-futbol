@@ -107,3 +107,48 @@ Seçili maçın sağ panelindeki **Maç merkezi** sekmesinde ev sahibi, deplasma
 Sol menüdeki Oran radarı, dört ayrı görünüm sunar. **Canlı büro oranları** BSD'nin açık yayınıdır (aynı anda bir maç, market başına en fazla sekiz büro). Dakika, market, büro, seçim, oran aralığı ve ilk fiyata göre yükseliş/düşüş birlikte filtrelenebilir. En iyi oran yalnız aynı maç, market, çizgi ve seçimde karşılaştırılır. Pencere açıkken bu akış 30 saniyede bir yenilenir. **Bülten hareketleri** MacSonuclari1 maç öncesi oranlarını tarar. **Canlı maç çizgileri** TotalCorner'ın halka açık tablosundaki skor, dakika, handikap, gol ve korner çizgilerini gösterir. Çizgiler ondalık bahis fiyatı değildir. **Büro kataloğu** OranMerkezi'nin halka açık büro seçim menüsünden alınır. Kaynak saati veya son alım zamanı ekranda gösterilir.
 
 Büro arşivinde seçilen sezon ve ligde fiyatı bulunan bürolar listelenir. Sezonun tüm liglerini getir düğmesi 12 ligin CSV dosyalarını yerel arşive alır. Kaynaklar: [BSD açık canlı yayın](https://sports.bzzoiro.com/odds-pro/live-example/), [TotalCorner](https://www.totalcorner.com/match/today), [OranMerkezi](https://www.oranmerkezi.com/index.php/giris/bookmakerorananalizi/futbol.html), [Football-Data alan açıklamaları](https://www.football-data.co.uk/notes.txt).
+
+## Club Football 2000–2025 · Masaüstü entegrasyonu
+
+Yeni **Club Football arşivi** sayfası ana masaüstü menüsünde yer alır. Veri
+merkezinden arşivin durumunu görün, **GitHub arşivini indir / yükle** ile ilk
+yüklemeyi başlatın veya aynı iki CSV'yi yerel dosya olarak seçin.
+Windows'ta ilk yükleme ve ardından programı açmak için `club_arsiv_yukle.bat`
+dosyasını da kullanabilirsiniz. İndirme yaklaşık 53,5 MB; sonrasında arşiv
+çevrimdışı `data/club_football.db` dosyasından sorgulanır.
+
+Doğrulanan sabit kaynak sürümünün tam aktarımı: **230.554 maç, 245.033 Elo
+kaydı, 38 lig** (28.07.2000–01.06.2025); üç geçersiz maç satırı atlandı.
+227.518 maçın üç Bet365 MS oranı, 175.976 maçın geçerli devre skoru vardır.
+
+- Ana masaüstü sayfasında lig, tarih, takım/rakip, MS ve Bet365 oranıyla filtreleme;
+  skor, devre, form, şut, isabetli şut, faul, kart, korner, Elo, handikap ve kaynak
+  küme alanlarının tamamı maç detayında; Elo geçmişi ayrı sekmede.
+- Bülten sağ panelinde **Arşiv**: son beş maç, ikili rekabet ve tarih belirtilmiş
+  Elo görüntüleri. **Oran analizi → Club geçmişi** sekmesi ile aynı verilere erişim.
+- **Modeller** kaynağında `Club Football 2000–2025` seçilebilir: geçmiş Bet365
+  marjsız 1-X-2 vektörlerine göre en yakın 120 bitmiş maçtan k-NN, Poisson,
+  Dixon-Coles, skor/İY-MS sıklığı ve diğer model istatistikleri. Mevcut veri
+  kaynağı ayrı kalır; yeni kaynak otomatik İddaa tahminlerini veya kuponları değiştirmez.
+- **Geçmiş test** ekranında Club Football kaynak seçimi: son 100 uygun maça
+  önceki günlerden kronolojik değerlendirme. Yeni veri mevcut arşivle birleştirilmez;
+  böylece aynı karşılaşmanın iki kaynaktan sayılması engellenir.
+- Arşiv `data/oranlar.db` dosyasından ayrıdır. Yükleme atomiktir; geçersiz
+  satırlar atlanır, eksik alanlar NULL olarak saklanır ve hata durumunda önceki arşiv korunur.
+  Ham CSV'ler repoya eklenmez. Mevcut yedekleme `oranlar.db` içindir; Club Football
+  arşivini tekrar indirebilir veya kendi `club_football.db` dosyanızı program kapalıyken yedekleyebilirsiniz.
+  Tarihsel Elo, güncel güç puanı değildir. Takım isimleri yalnızca belirgin kaynak
+  yazımı eşleştiğinde gösterilir; farklı adları tam arşivden manuel sorgulayın.
+
+Komut satırı: `py -3 club_archive.py --download`,
+`py -3 club_archive.py --csv Matches.csv EloRatings.csv`, `py -3 club_archive.py --status`.
+
+Kaynak: [Club Football Match Data (2000–2025)](https://github.com/edreinoso/Club-Football-Match-Data-2000-2025),
+sabit revizyon `576752dc48b0d81c9beb59fec27f8cf281647d24` (Git blob SHA ve dosya boyutu doğrulanır).
+Gábor, A. (2025). *Club Football Match Data*,
+[orijinal depo](https://github.com/xgabora/Club-Football-Match-Data-2000-2025/).
+Maç ve oran verileri Football-Data.co.uk, Elo verileri ClubElo kaynaklıdır.
+Kaynak [MIT lisansı](CLUB_FOOTBALL_LICENSE.txt).
+
+Çevrimdışı yeni entegrasyon ve model testleri:
+`py -3 -m unittest -v test_club_archive test_club_desktop_models`.

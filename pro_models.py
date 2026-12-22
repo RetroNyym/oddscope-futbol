@@ -2,10 +2,15 @@
 import math
 import time
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime, timezone
 
 import forecasts
 import score_model
+import club_archive
+
+CURRENT_SOURCE = "Mevcut arşiv"
+CLUB_SOURCE = "Club Football 2000–2025"
+SOURCES = (CURRENT_SOURCE, CLUB_SOURCE)
 
 
 def nearest(history, target, cutoff):
@@ -57,15 +62,32 @@ def interval(k,n):
     return " – ".join(f"{(center+x)/(1+z*z/n):.1%}" for x in (-error,error))
 
 
-def explain(row):
+def club_sample(row, cutoff):
+    """Use Club Football in its own model; do not blend its prices with Iddaa rows."""
+    day=datetime.fromtimestamp(cutoff,forecasts.TR).date().isoformat()
+    odds={k:v[1] for k,v in row["odds"].get("Maç Sonucu",{}).items()}
+    return [history_row(g) for g in club_archive.comparable_matches(odds,day)]
+
+
+def history_row(g):
+    # Day-only timestamps; never infer kickoff from an incomplete time column.
+    ts=datetime.combine(date.fromisoformat(g["MatchDate"]),datetime.min.time(),tzinfo=timezone.utc).timestamp()
+    vec=forecasts.vector(dict(zip(forecasts.OUTCOMES,(g["OddHome"],g["OddDraw"],g["OddAway"]))))
+    ht=(g["HTHome"],g["HTAway"]) if g["HTHome"] is not None and g["HTAway"] is not None else None
+    return ts,vec,g["FTHome"],g["FTAway"],ht
+
+
+def explain(row, source=CURRENT_SOURCE):
     now = time.time()
     target = forecasts.vector({k:v[1] for k,v in row["odds"].get("Maç Sonucu",{}).items()})
     if not target or row["state"]!="0" or row["ts"]<=now:
         return {}
-    sample = nearest(score_model.examples(),target,now)
+    if source not in SOURCES:
+        raise ValueError("Bilinmeyen model arşivi.")
+    sample = club_sample(row,min(now,row["ts"])) if source==CLUB_SOURCE else nearest(score_model.examples(),target,now)
     models = distribution(sample)
     if not models:
-        return {"n":len(sample)}
+        return {"n":len(sample),"source":source}
     metrics = Counter()
     halves = 0
     for _,_,h,a,ht in sample:
@@ -98,11 +120,18 @@ def explain(row):
         n=len(xs)
         denom=math.sqrt(sum(xs)*(n-sum(xs))*sum(ys)*(n-sum(ys)))
         pairs.append([first,second,both,n,round((both*n-sum(xs)*sum(ys))/denom,3) if denom else None])
-    return dict(pairs=pairs,n=len(sample),models={"Piyasa":target,**models},stats=stats)
+    return dict(pairs=pairs,n=len(sample),models={"Piyasa":target,**models},stats=stats,source=source)
 
 
-def backtest(cutoff):
-    history = sorted((g for g in score_model.examples() if g[0]+86400<cutoff),key=lambda g:g[0])
+def backtest(cutoff, source=CURRENT_SOURCE):
+    if source not in SOURCES:
+        raise ValueError("Bilinmeyen model arşivi.")
+    if source==CLUB_SOURCE:
+        day=datetime.fromtimestamp(cutoff,forecasts.TR).date().isoformat()
+        history=[history_row(g) for g in club_archive.model_history(day)]
+        history=[g for g in history if g[0]+86400<cutoff]
+    else:
+        history = sorted((g for g in score_model.examples() if g[0]+86400<cutoff),key=lambda g:g[0])
     totals = {}
     for ts,target,h,a,_ in history[-100:]:
         models=distribution(nearest(history,target,ts))

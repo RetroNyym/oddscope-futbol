@@ -86,6 +86,13 @@ def analyze(parent, event, row, source_time, preferred,special=False):
     score_model.forecast_tab(book,event,row)
     if special:book.select(1)
     research_ui.archive_tabs(book,event,row)
+    from native_pro import ArchiveContext
+    club=ArchiveContext(book)
+    book.add(club,text="Club geçmişi")
+    def show_club(*_):
+        if book.select()==str(club):
+            club.show(row)
+    book.bind("<<NotebookTabChanged>>",show_club,add="+")
 
     ttk.Label(panel, text=match, style="Title.TLabel").pack(anchor="w")
     ttk.Label(panel, text=f"{row['league']}   ·   Bülten {stamp(source_time)} TSİ").pack(anchor="w", pady=(0,10))
