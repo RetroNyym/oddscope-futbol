@@ -1,3 +1,10 @@
 Windows: Python 3.10 veya üstü ve Tk gerekir.
 ZIP dosyasını bir klasöre çıkarın. Bu klasörde py -3 -m pip install -r requirements.txt komutunu çalıştırın. Ardından baslat.bat dosyasını açın.
 Veriler data/ klasöründe saklanır. Günlük raporlar data/raporlar altında yayımlanır.
+
+CLUB FOOTBALL 2000–2025:
+Programda Club Football arşivi menüsünden "GitHub arşivini indir / yükle"
+düğmesine basın veya club_arsiv_yukle.bat dosyasını çalıştırın.
+İlk indirmeden sonra data/club_football.db çevrimdışı kullanılabilir.
+Güncelleme yapıyorsanız önce veri klasörünüzü yedekleyin; mevcut data/ klasörünü ve
+oranlar.db dosyanızı silmeyin. Modeller ekranında Club Football veri kaynağını seçin.
