@@ -46,7 +46,7 @@ Oddscope Pro doğrudan masaüstünde açılır. Bülten kartlarını kullanarak 
 
 - Maç satırından fiyat grafiğine, arşivdeki maçlara, k-NN, Poisson ve Dixon-Coles karşılaştırmasına ulaşabilirsiniz. Poisson modeli benzer oranlı örneklerin ortalama gollerini kullanır. Dixon-Coles düşük skorlara düzeltme uygular. Wilson aralığı örnek sıklığının belirsizliğini gösterir.
 - Geçmiş test seçili tarihteki son 100 uygun arşiv kaydını, her biri için önceki maçlarla değerlendirir. Arşivler arasında isim farklılıkları ve mükerrer maçlar olabilir. Fiyatların kaydedildiği anlar değişebilir.
-- Kadro ve olaylar sekmesinde ESPN kapsamına göre maç istatistikleri ve kadrolar bulunur. Büro karşılaştırması BSD'nin tek maçlık açık akışını kullanır.
+- Kadro ve olaylar sekmesinde mevcut maç istatistiklerini ve kadroları inceleyebilirsiniz.
 - AI raporlarında tarih, arşivdeki lig ve model filtreleri ile CSV ve PDF çıktısı bulunur. Veri merkezi bölümünden çevrimdışı mobil bülten ve veritabanı yedeği oluşturabilirsiniz.
 - Geri yüklemek için uygulama kapalıyken `py -3 pro.py --restore "data/yedekler/YEDEK.db"` komutunda kendi yedek dosyanızı belirtin. Mevcut veritabanı önce otomatik yedeklenir.
 
@@ -63,7 +63,7 @@ py -3 main.py
 
 **Canlı Skor** ekranı açıkken 60 saniyede bir yenilenir. Başlama saatleri Türkiye saatidir. Oynanan maçlar üstte yer alır. Bülten açıkken beş dakikada bir yenilenir. Kaynak erişilemezse son alınan veri ve bağlantı durumu gösterilir.
 
-**AI Raporları** maç öncesi kaydedilmiş model tahminlerini izler. MacSonuclari1 maçları için yeterli veri varsa benzer oranlı 60 geçmiş maçtan yerel k-NN tahmini üretilir. Diğer modellerin adı rapor satırında gösterilir. **Spor Toto** son programdaki tahminleri bir araya getirir. İsabet yüzdesi yalnızca kesin sonucu eşleştirilmiş maçlardan hesaplanır.
+**AI Raporları** maç öncesi kaydedilmiş model tahminlerini izler. Bültendeki maçlar için yeterli veri varsa benzer oranlı 60 geçmiş maçtan yerel k-NN tahmini üretilir. Diğer modellerin adı rapor satırında gösterilir. **Spor Toto** son programdaki tahminleri bir araya getirir. İsabet yüzdesi yalnızca kesin sonucu eşleştirilmiş maçlardan hesaplanır.
 
 Uygulama açıkken raporlar saatlik güncellenir. Bağımsız güncellemek için `py -3 forecasts.py` kullanılabilir. Yerel SQLite kayıtları `data/oranlar.db`, gün bazındaki HTML yayınları `data/raporlar/` içindedir.
 
@@ -99,14 +99,14 @@ Bültenin üstündeki **Maç filtreleri** panelinde lig, durum, gün, takım ve 
 
 Seçili maçın sağ panelindeki **Maç merkezi** sekmesinde ev sahibi, deplasman takımı veya lig takip edilebilir. İzlediklerim filtresi bireysel maçları ve favorilerle eşleşen bülten maçlarını listeler. Uygulama açıkken takip edilen karşılaşmalardaki skor değişiklikleri, skor düzeltmeleri ve maç durumu geçişleri için uygulama içi bildirim gösterilir. Olay zamanı kaynağın gözlem zamanıdır. Devre skoru varsa ilk yarı ve normal sürenin ikinci yarısı ayrı gösterilir.
 
-**Arşiv ve veriler → Takip bildirimleri** son 300 bildirimi açar. **Lig puan durumu** altı lig için ESPN tablosunu getirir ve son başarılı kaydı çevrimdışı saklar.
+**Arşiv ve veriler → Takip bildirimleri** son 300 bildirimi açar. **Lig puan durumu** altı lig için puan tablosunu getirir ve son başarılı kaydı çevrimdışı saklar.
 
 
 ## Oran radarı
 
-Sol menüdeki Oran radarı, dört ayrı görünüm sunar. **Canlı büro oranları** BSD'nin açık yayınıdır (aynı anda bir maç, market başına en fazla sekiz büro). Dakika, market, büro, seçim, oran aralığı ve ilk fiyata göre yükseliş/düşüş birlikte filtrelenebilir. En iyi oran yalnız aynı maç, market, çizgi ve seçimde karşılaştırılır. Pencere açıkken bu akış 30 saniyede bir yenilenir. **Bülten hareketleri** MacSonuclari1 maç öncesi oranlarını tarar. **Canlı maç çizgileri** TotalCorner'ın halka açık tablosundaki skor, dakika, handikap, gol ve korner çizgilerini gösterir. Çizgiler ondalık bahis fiyatı değildir. **Büro kataloğu** OranMerkezi'nin halka açık büro seçim menüsünden alınır. Kaynak saati veya son alım zamanı ekranda gösterilir.
+Oran radarı, canlı oranları ve maç öncesi hareketleri gösterir. Dakika, seçim ve oran aralığına göre filtreleme yapabilirsiniz. Karşılaştırmalar aynı maç, piyasa, çizgi ve seçimle sınırlıdır.
 
-Büro arşivinde seçilen sezon ve ligde fiyatı bulunan bürolar listelenir. Sezonun tüm liglerini getir düğmesi 12 ligin CSV dosyalarını yerel arşive alır. Kaynaklar: [BSD açık canlı yayın](https://sports.bzzoiro.com/odds-pro/live-example/), [TotalCorner](https://www.totalcorner.com/match/today), [OranMerkezi](https://www.oranmerkezi.com/index.php/giris/bookmakerorananalizi/futbol.html), [Football-Data alan açıklamaları](https://www.football-data.co.uk/notes.txt).
+Büro arşivinde seçilen sezon ve ligde fiyatı bulunan bürolar listelenir. Sezonun tüm liglerini getir düğmesi 12 ligin CSV dosyalarını yerel arşive alır.
 
 ## Club Football 2000–2025 · Masaüstü entegrasyonu
 
@@ -143,11 +143,6 @@ kaydı, 38 lig** (28.07.2000–01.06.2025); üç geçersiz maç satırı atland�
 Komut satırı: `py -3 club_archive.py --download`,
 `py -3 club_archive.py --csv Matches.csv EloRatings.csv`, `py -3 club_archive.py --status`.
 
-Kaynak: [Club Football Match Data (2000–2025)](https://github.com/edreinoso/Club-Football-Match-Data-2000-2025),
-sabit revizyon `576752dc48b0d81c9beb59fec27f8cf281647d24` (Git blob SHA ve dosya boyutu doğrulanır).
-Gábor, A. (2025). *Club Football Match Data*,
-[orijinal depo](https://github.com/xgabora/Club-Football-Match-Data-2000-2025/).
-Maç ve oran verileri Football-Data.co.uk, Elo verileri ClubElo kaynaklıdır.
 Kaynak [MIT lisansı](CLUB_FOOTBALL_LICENSE.txt).
 
 Çevrimdışı yeni entegrasyon ve model testleri:
