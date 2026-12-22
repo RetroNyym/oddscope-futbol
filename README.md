@@ -8,13 +8,13 @@
 
 | Dönem | Maç kaydı | Oran |
 | --- | ---: | ---: |
-| 28 Temmuz 2000 – 18 Aralık 2026 | **307.172** | **4.073.620** |
+| 2000–2026 ve tarihsiz kayıtlar | **927.881** | **7.444.543** |
 
-18 Aralık 2026 sayımında skoru ve üç maç sonucu oranı bulunan kayıtlar esas alındı. Lig ve bahis türü kapsamı yıla göre değişir. Aynı maç farklı adlarla kaydedilmiş olabilir. Ham arşiv indirilen paketlere dahil değildir. Mobil karşılaştırmalar sınırlı bir örneklem kullanır. Windows sürümünde kapsam bilgisayara yüklenen verilere bağlıdır.
+22 Aralık 2026 tarihli yerel sayım, iki arşivdeki maç kayıtlarını ve 50 tarihsiz kaydı içerir. Aynı karşılaşma birden fazla arşivde bulunabilir. Tarih ve takım adlarına göre 747.871 farklı eşleşme vardır. Ham arşiv indirilen paketlere dahil değildir. Mobil karşılaştırmalar sınırlı bir örneklem kullanır. Windows sürümünde kapsam bilgisayara yüklenen verilere bağlıdır.
 
 ### Benzer oranlı maçlarda ev sahibi ne sıklıkla kazandı?
 
-MS 1 oranı 1,80–1,90, beraberlik 3,30–3,60 ve MS 2 oranı 3,70–4,20 aralığında olan 2.463 kaydın 1.251’inde ev sahibi kazandı (%50,8). 650 maç berabere bitti, 562 maçı deplasman takımı kazandı. Bu yüzdeler geçmiş sonuçları özetler. Yeni maçın sonucunu garanti etmez.
+MS 1 oranı 1,80–1,90, beraberlik 3,30–3,60 ve MS 2 oranı 3,70–4,20 aralığında olan 10.358 kaydın 5.244’ünde ev sahibi kazandı (%50,6). 2.708 kayıtta maç berabere bitti, 2.406 kayıtta deplasman takımı kazandı. Bu yüzdeler geçmiş sonuçları özetler. Yeni maçın sonucunu garanti etmez.
 
 [Örnek filtreyi ve yıllık dağılımı inceleyin](https://retronyym.github.io/oddscope-futbol/arsiv.html#ornek)
 
